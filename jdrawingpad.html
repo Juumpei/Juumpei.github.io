@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Juumpei Drawing Pad</title>
+  <title>Juumpei Drawing Pad — Collab</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -41,6 +41,39 @@
       height: 100%;
     }
 
+    /* Top-right Exit Button (30% reduced alpha -> 0.7) */
+    .exit-btn {
+      position: fixed;
+      top: 8px;
+      right: 10px;
+      width: 44px;
+      height: 44px;
+      padding: 4px;
+      border-radius: 6px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      opacity: 0.7;
+      z-index: 200;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+      transition: opacity 0.12s, background 0.12s, border-color 0.12s;
+    }
+    .exit-btn:hover {
+      opacity: 0.95;
+      background: #e2e2e2;
+      border-color: #666666;
+    }
+    .exit-btn img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+      pointer-events: none;
+    }
+
     /* Top Toolbar */
     .toolbar {
       display: flex;
@@ -48,7 +81,7 @@
       align-items: flex-start;
       justify-content: flex-start;
       gap: 4px 6px;
-      padding: 4px 8px 6px 6px;
+      padding: 4px 62px 6px 6px;
       background-color: var(--panel);
       background-image:
         linear-gradient(to bottom, rgba(198, 198, 198, 0) 0%, rgba(198, 198, 198, 0.85) 72%, rgba(198, 198, 198, 1) 100%),
@@ -84,7 +117,7 @@
       transition: background 0.12s, border-color 0.12s;
     }
     button:hover:not(:disabled) { background: #e2e2e2; border-color: #666666; }
-    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    button:disabled, button.collab-locked { opacity: 0.45; cursor: not-allowed; pointer-events: none; }
     button.active {
       background: var(--accent);
       border-color: var(--accent);
@@ -97,6 +130,20 @@
     }
     button.primary:hover:not(:disabled) { background: var(--accent-hover); }
     button.danger { color: #9c1f2e; }
+    .collab-code-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #ececec;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 4px 8px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #1f4aa8;
+    }
+    .collab-code-pill.hidden { display: none; }
+
     .control {
       display: flex;
       align-items: center;
@@ -431,11 +478,27 @@
       border-color: var(--accent);
       background: rgba(59, 111, 216, 0.14);
     }
-    .layer-item span.name {
+    .layer-item input.name-input {
       flex: 1;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      min-width: 0;
+      background: transparent;
+      color: var(--text);
+      border: 1px solid transparent;
+      border-radius: 4px;
+      padding: 1px 4px;
+      font-family: 'Courier New', Courier, monospace;
+      font-size: 12px;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    .layer-item input.name-input:hover {
+      border-color: var(--border);
+      background: var(--panel-2);
+    }
+    .layer-item input.name-input:focus {
+      outline: none;
+      border-color: var(--accent);
+      background: #ffffff;
     }
     .layer-item select {
       background: var(--panel-2);
@@ -464,6 +527,116 @@
       color: var(--text);
       font-family: 'Courier New', Courier, monospace;
       text-align: center;
+    }
+
+    /* Bottom Collaborative Chat Dock */
+    .chat-dock {
+      display: none;
+      height: 156px;
+      background: var(--panel);
+      border-top: 1px solid var(--border);
+      padding: 6px 10px;
+      gap: 10px;
+      z-index: 25;
+      flex-shrink: 0;
+    }
+    .chat-dock.open {
+      display: flex;
+    }
+    .chat-main {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .chat-header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      gap: 8px;
+    }
+    .chat-warning {
+      color: #9c1f2e;
+      font-weight: 700;
+    }
+    .chat-messages {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 5px 8px;
+      font-size: 12px;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    .chat-msg {
+      margin-bottom: 3px;
+      line-height: 1.3;
+    }
+    .chat-msg .sender {
+      font-weight: 700;
+      color: #1f4aa8;
+    }
+    .chat-msg.system {
+      color: var(--muted);
+      font-style: italic;
+    }
+    .chat-input-row {
+      display: flex;
+      gap: 6px;
+    }
+    .chat-input-row input {
+      flex: 1;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 5px 8px;
+      font-family: 'Courier New', Courier, monospace;
+      font-size: 12px;
+      color: var(--text);
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    .chat-users-box {
+      width: 190px;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 5px 8px;
+    }
+    .chat-users-title {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 3px;
+      margin-bottom: 4px;
+    }
+    .chat-users-list {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      font-size: 12px;
+    }
+    .chat-user-chip {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 2px 6px;
+      font-size: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
     }
 
     /* Status Bar */
@@ -525,11 +698,12 @@
       display: none;
       align-items: center;
       justify-content: center;
-      z-index: 100;
+      z-index: 250;
     }
     .modal-backdrop.open { display: flex; }
     .modal {
-      width: 320px;
+      width: 360px;
+      max-width: 95vw;
       background: var(--panel);
       border: 1px solid var(--border);
       border-radius: 12px;
@@ -553,20 +727,86 @@
       color: var(--text);
       font-family: 'Courier New', Courier, monospace;
       font-size: 13px;
+      user-select: text;
+      -webkit-user-select: text;
     }
     .modal-actions {
       display: flex;
       justify-content: flex-end;
       gap: 8px;
       margin-top: 14px;
+      flex-wrap: wrap;
     }
+
+    /* New Canvas Preset Tabs */
+    .new-preset-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-bottom: 12px;
+    }
+    .new-preset-tab {
+      padding: 5px 8px;
+      font-size: 11px;
+      font-weight: 600;
+      border-radius: 5px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      cursor: pointer;
+    }
+    .new-preset-tab:hover { background: #e2e2e2; }
+    .new-preset-tab.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    /* Small Timer Widget */
+    .timer-widget {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding-left: 8px;
+      border-left: 1px solid var(--border);
+      margin-left: 4px;
+    }
+    .timer-display {
+      font-weight: 700;
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 4px 8px;
+      cursor: pointer;
+      min-width: 56px;
+      text-align: center;
+    }
+    .timer-display:hover { background: #e2e2e2; border-color: #666666; }
+    .timer-btn { padding: 4px 8px; font-size: 11px; font-weight: 600; }
 
     @media (max-width: 760px) {
       .sidebar { display: none; }
+      .chat-users-box { width: 120px; }
     }
   </style>
 </head>
 <body>
+  <button
+    type="button"
+    id="exitPageBtn"
+    class="exit-btn"
+    title="Exit to Juumpei Home"
+    aria-label="Exit to Juumpei Home"
+  >
+    <img
+      src="https://www.dropbox.com/scl/fi/tsdqbttzqxk13nefvybbs/ICON_exit.png?rlkey=q0uimr2vm1s6gcwdtbiim0q2s&st=607jm4dc&raw=1"
+      alt="Exit"
+    />
+  </button>
+
   <div class="app">
     <div class="toolbar">
       <div class="toolbar-group">
@@ -575,6 +815,13 @@
         <button id="resizeBtn">Resize</button>
         <button id="closeCanvasBtn" class="danger">Close</button>
         <input id="psdFileInput" type="file" accept=".psd" style="display:none" />
+      </div>
+
+      <div class="toolbar-group">
+        <button id="hostCollabBtn">Host</button>
+        <button id="joinCollabBtn">Join</button>
+        <button id="leaveCollabBtn" class="danger" disabled>Leave</button>
+        <span id="collabCodePill" class="collab-code-pill hidden" title="Click to copy join code">Code: <span id="collabCodeText"></span></span>
       </div>
 
       <div class="toolbar-group">
@@ -594,6 +841,8 @@
         <button id="flipBtn" title="Flip Canvas Horizontally (F)">Flip</button>
         <button id="undoBtn" title="Undo (Ctrl+Z)">Undo</button>
         <button id="redoBtn" title="Redo (Ctrl+R)">Redo</button>
+        <button id="copyBtn" title="Copy selection image to clipboard (Ctrl+C)">Copy</button>
+        <button id="pasteBtn" title="Paste image from clipboard (Ctrl+V)">Paste</button>
       </div>
 
       <div class="toolbar-group">
@@ -629,6 +878,11 @@
       <div class="toolbar-group">
         <button id="exportPngBtn">PNG</button>
         <button id="exportPsdBtn">PSD</button>
+      </div>
+      <div class="toolbar-group timer-widget" title="Click time to cycle 15 / 30 / 60 min">
+        <span id="timerDisplay" class="timer-display" title="Click to set 15, 30, or 60 minutes">15:00</span>
+        <button id="timerStartPauseBtn" class="timer-btn" title="Start / Pause timer">Start</button>
+        <button id="timerStopBtn" class="timer-btn" title="Stop and reset timer">Stop</button>
       </div>
     </div>
 
@@ -779,6 +1033,7 @@
           <div id="zoomHud" class="hud-pill">Zoom: 50%</div>
           <div id="halftoneHud" class="hud-pill">Halftone: OFF</div>
           <div id="dpiHud" class="hud-pill">DPI: 300</div>
+          <div id="collabHud" class="hud-pill" style="display:none;">Collab: OFF</div>
         </div>
         <div id="canvasWrap" class="canvas-wrap">
           <canvas id="mainCanvas"></canvas>
@@ -790,7 +1045,7 @@
               />
             </div>
             <h2>Welcome to Jumpei's Drawing Pad</h2>
-            <p>Create a new canvas or load a PSD file to begin drawing.</p>
+            <p>Create a new canvas, load a PSD, or host/join a collaborative session.</p>
             <div class="empty-actions">
               <button id="emptyNewBtn" class="primary">New Canvas</button>
               <button id="emptyLoadPsdBtn">Load PSD</button>
@@ -846,7 +1101,7 @@
         </div>
 
         <div class="panel">
-          <div class="panel-title"><span>Layers</span></div>
+          <div class="panel-title"><span>Layers</span><span id="layerCapBadge" style="font-size:10px;"></span></div>
           <div class="layer-actions">
             <button id="addLayerBtn">+ Add</button>
             <button id="delLayerBtn">Del</button>
@@ -886,9 +1141,63 @@
       </aside>
     </div>
 
+    <!-- Bottom Collaborative Chat Window -->
+    <section id="collabChatDock" class="chat-dock" aria-label="Session Chat">
+      <div class="chat-main">
+        <div class="chat-header-row">
+          <span><strong>Session Chat</strong> (<span id="chatRoomLabel">-</span>)</span>
+          <span class="chat-warning">Please don't share sensitive data</span>
+        </div>
+        <div id="chatMessages" class="chat-messages"></div>
+        <form id="chatForm" class="chat-input-row">
+          <input id="chatInput" type="text" maxlength="300" placeholder="Type a message..." autocomplete="off" />
+          <button type="submit" class="primary">Send</button>
+        </form>
+      </div>
+      <div class="chat-users-box">
+        <div class="chat-users-title">In Session (<span id="chatUserCount">0</span>)</div>
+        <div id="chatUsersList" class="chat-users-list"></div>
+      </div>
+    </section>
+
     <div class="statusbar">
       <span id="statusText">Ready</span>
       <span id="dimText">No canvas open</span>
+    </div>
+  </div>
+
+  <!-- Host / Join Collab Modal -->
+  <div class="modal-backdrop" id="collabModal">
+    <div class="modal">
+      <h3 id="collabModalTitle">Collaborative Session</h3>
+      <div class="field" id="collabUsernameField">
+        <label for="collabUsernameInput">Username (max 2 independent layers per user)</label>
+        <input id="collabUsernameInput" type="text" maxlength="24" placeholder="e.g. Artist1" />
+      </div>
+      <div class="field" id="collabCodeField" style="display:none;">
+        <label for="collabJoinCodeInput">Join Code</label>
+        <input id="collabJoinCodeInput" type="text" maxlength="20" placeholder="e.g. JMP-A1B2-C3D4" />
+      </div>
+      <p id="collabModalNote" style="margin:0;font-size:11px;color:var(--muted);">
+        No IP address is shared. Same-browser tabs sync live via BroadcastChannel.
+      </p>
+      <div class="modal-actions">
+        <button id="collabModalCancelBtn">Cancel</button>
+        <button id="collabModalConfirmBtn" class="primary">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Leave Collab Confirmation Modal -->
+  <div class="modal-backdrop" id="leaveCollabModal">
+    <div class="modal">
+      <h3>Leave Collaborative Session</h3>
+      <p style="margin:0;font-size:13px;color:var(--muted);">Do you want to leave the collaborative drawing session? You can save a PSD with all layers preserved first.</p>
+      <div class="modal-actions">
+        <button id="leaveCancelBtn">Cancel</button>
+        <button id="leaveConfirmBtn" class="danger">Leave</button>
+        <button id="leaveSavePsdBtn" class="primary">Save PSD &amp; Leave</button>
+      </div>
     </div>
   </div>
 
@@ -913,10 +1222,31 @@
     </div>
   </div>
 
+  <!-- Exit Confirmation Modal -->
+  <div class="modal-backdrop" id="exitModal">
+    <div class="modal">
+      <h3>Exit Drawing Pad</h3>
+      <p style="margin:0;font-size:13px;color:var(--muted);">Do you want to save a PSD before exiting to the home page?</p>
+      <div class="modal-actions">
+        <button id="exitCancelBtn">Cancel</button>
+        <button id="exitWithoutSaveBtn" class="danger">Exit</button>
+        <button id="exitSavePsdBtn" class="primary">Save PSD &amp; Exit</button>
+      </div>
+    </div>
+  </div>
+
   <!-- New Canvas Modal -->
   <div class="modal-backdrop" id="newModal">
-    <div class="modal">
+    <div class="modal" style="width: 440px; max-width: 95vw;">
       <h3>New Canvas</h3>
+      <div class="new-preset-tabs" id="newPresetTabs">
+        <button type="button" class="new-preset-tab active" data-preset="custom">Custom</button>
+        <button type="button" class="new-preset-tab" data-preset="screen">Screen Size</button>
+        <button type="button" class="new-preset-tab" data-preset="square">Square</button>
+        <button type="button" class="new-preset-tab" data-preset="a4">A4 Paper</button>
+        <button type="button" class="new-preset-tab" data-preset="4k">4K UHD</button>
+        <button type="button" class="new-preset-tab" data-preset="photo">Photo/Postcard</button>
+      </div>
       <div class="field"><label for="newWidth">Width (px)</label><input id="newWidth" type="number" min="100" max="6000" value="1200" /></div>
       <div class="field"><label for="newHeight">Height (px)</label><input id="newHeight" type="number" min="100" max="6000" value="900" /></div>
       <div class="field"><label for="newDpi">DPI</label><input id="newDpi" type="number" min="72" max="1200" value="300" /></div>
@@ -965,6 +1295,9 @@
 
   <script>
     (() => {
+      const EXIT_URL = 'https://juumpei.github.io/index.html';
+      const MAX_COLLAB_LAYERS_PER_USER = 2;
+
       const canvas = document.getElementById('mainCanvas');
       const ctx = canvas.getContext('2d');
       const canvasWrap = document.getElementById('canvasWrap');
@@ -978,7 +1311,35 @@
       const zoomHud = document.getElementById('zoomHud');
       const halftoneHud = document.getElementById('halftoneHud');
       const dpiHud = document.getElementById('dpiHud');
+      const collabHud = document.getElementById('collabHud');
       const layerList = document.getElementById('layerList');
+      const layerCapBadge = document.getElementById('layerCapBadge');
+
+      // Collab DOM refs
+      const hostCollabBtn = document.getElementById('hostCollabBtn');
+      const joinCollabBtn = document.getElementById('joinCollabBtn');
+      const leaveCollabBtn = document.getElementById('leaveCollabBtn');
+      const collabCodePill = document.getElementById('collabCodePill');
+      const collabCodeText = document.getElementById('collabCodeText');
+      const collabModal = document.getElementById('collabModal');
+      const collabModalTitle = document.getElementById('collabModalTitle');
+      const collabUsernameField = document.getElementById('collabUsernameField');
+      const collabUsernameInput = document.getElementById('collabUsernameInput');
+      const collabCodeField = document.getElementById('collabCodeField');
+      const collabJoinCodeInput = document.getElementById('collabJoinCodeInput');
+      const collabModalCancelBtn = document.getElementById('collabModalCancelBtn');
+      const collabModalConfirmBtn = document.getElementById('collabModalConfirmBtn');
+      const leaveCollabModal = document.getElementById('leaveCollabModal');
+      const leaveCancelBtn = document.getElementById('leaveCancelBtn');
+      const leaveConfirmBtn = document.getElementById('leaveConfirmBtn');
+      const leaveSavePsdBtn = document.getElementById('leaveSavePsdBtn');
+      const collabChatDock = document.getElementById('collabChatDock');
+      const chatRoomLabel = document.getElementById('chatRoomLabel');
+      const chatMessages = document.getElementById('chatMessages');
+      const chatForm = document.getElementById('chatForm');
+      const chatInput = document.getElementById('chatInput');
+      const chatUsersList = document.getElementById('chatUsersList');
+      const chatUserCount = document.getElementById('chatUserCount');
 
       // Layer context menu & delete confirmation modal refs
       const layerContextMenu = document.getElementById('layerContextMenu');
@@ -990,6 +1351,13 @@
       const deleteLayerMsg = document.getElementById('deleteLayerMsg');
       const deleteLayerCancelBtn = document.getElementById('deleteLayerCancelBtn');
       const deleteLayerConfirmBtn = document.getElementById('deleteLayerConfirmBtn');
+
+      // Exit modal refs
+      const exitModal = document.getElementById('exitModal');
+      const exitPageBtn = document.getElementById('exitPageBtn');
+      const exitCancelBtn = document.getElementById('exitCancelBtn');
+      const exitWithoutSaveBtn = document.getElementById('exitWithoutSaveBtn');
+      const exitSavePsdBtn = document.getElementById('exitSavePsdBtn');
 
       const colorPicker = document.getElementById('colorPicker');
       const sizeGroup = document.getElementById('sizeGroup');
@@ -1093,6 +1461,321 @@
       let smartShapeBaseAngle = 0, smartShapeBaseDist = 1, smartShapeTransform = { scale: 1, rot: 0 };
 
       let transforming = false, tfState = null;
+
+      // Collaborative Session State
+      const clientId = 'u_' + Math.random().toString(36).slice(2, 10);
+      let collabMode = null; // null | 'host' | 'join'
+      let collabRoomCode = '';
+      let collabUsername = '';
+      let collabChannel = null;
+      let collabUsers = new Map(); // clientId -> { username, role }
+      let collabPendingAction = 'host'; // 'host' | 'join'
+      let collabHeartbeatTimer = null;
+
+      function generateJoinCode() {
+        const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        const part = len => Array.from({ length: len }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
+        return `JMP-${part(4)}-${part(4)}`;
+      }
+
+      function appendChatMessage(sender, text, isSystem = false) {
+        const div = document.createElement('div');
+        div.className = 'chat-msg' + (isSystem ? ' system' : '');
+        if (isSystem) {
+          div.textContent = text;
+        } else {
+          const s = document.createElement('span');
+          s.className = 'sender';
+          s.textContent = `${sender}: `;
+          div.appendChild(s);
+          div.appendChild(document.createTextNode(text));
+        }
+        chatMessages.appendChild(div);
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+      }
+
+      function renderCollabUsers() {
+        chatUsersList.innerHTML = '';
+        const list = Array.from(collabUsers.values());
+        chatUserCount.textContent = String(list.length);
+        for (const u of list) {
+          const chip = document.createElement('div');
+          chip.className = 'chat-user-chip';
+          const nameSpan = document.createElement('span');
+          nameSpan.textContent = u.username;
+          chip.appendChild(nameSpan);
+          if (u.role === 'host') {
+            const tag = document.createElement('strong');
+            tag.textContent = 'HOST';
+            tag.style.fontSize = '10px';
+            tag.style.color = '#1f4aa8';
+            chip.appendChild(tag);
+          }
+          chatUsersList.appendChild(chip);
+        }
+      }
+
+      function applyCollabLocks() {
+        const isHost = collabMode === 'host';
+        const inSession = collabMode !== null;
+        const lockIds = ['resizeBtn', 'closeCanvasBtn', 'loadPsdBtn', 'emptyLoadPsdBtn', 'newLoadPsdBtn'];
+        for (const id of lockIds) {
+          const el = document.getElementById(id);
+          if (!el) continue;
+          if (isHost) {
+            el.classList.add('collab-locked');
+            el.disabled = true;
+          } else {
+            el.classList.remove('collab-locked');
+            if (id === 'resizeBtn' || id === 'closeCanvasBtn') el.disabled = !canvasOpen;
+            else el.disabled = false;
+          }
+        }
+        hostCollabBtn.disabled = inSession;
+        joinCollabBtn.disabled = inSession;
+        leaveCollabBtn.disabled = !inSession;
+        collabCodePill.classList.toggle('hidden', !inSession);
+        collabCodeText.textContent = collabRoomCode;
+        collabChatDock.classList.toggle('open', inSession);
+        chatRoomLabel.textContent = inSession ? `${collabRoomCode} • ${collabUsername}` : '-';
+        collabHud.style.display = inSession ? 'inline-block' : 'none';
+        collabHud.textContent = inSession ? `Collab: ${collabMode.toUpperCase()} (${collabUsername})` : 'Collab: OFF';
+        collabHud.classList.toggle('active', inSession);
+        updateLayerCapBadge();
+      }
+
+      function getOwnedLayerCount(ownerId = clientId) {
+        return layers.filter(l => l.ownerId === ownerId).length;
+      }
+
+      function updateLayerCapBadge() {
+        if (!collabMode) {
+          layerCapBadge.textContent = '';
+          return;
+        }
+        const count = getOwnedLayerCount(clientId);
+        layerCapBadge.textContent = `${count}/${MAX_COLLAB_LAYERS_PER_USER} yours`;
+      }
+
+      function ensureCollabLayersForUser(ownerId, username) {
+        const existing = layers.filter(l => l.ownerId === ownerId);
+        const needed = Math.max(0, MAX_COLLAB_LAYERS_PER_USER - existing.length);
+        for (let i = 0; i < needed; i++) {
+          const idx = existing.length + i + 1;
+          const l = createLayer(`${username} - L${idx}`, null, ownerId);
+          layers.push(l);
+        }
+      }
+
+      function broadcastCollab(payload) {
+        if (!collabChannel || !collabMode) return;
+        try {
+          collabChannel.postMessage({ ...payload, fromId: clientId, roomCode: collabRoomCode, ts: Date.now() });
+        } catch (_) {}
+      }
+
+      function syncLayerToCollab(layer) {
+        if (!collabChannel || !collabMode || !layer) return;
+        try {
+          const dataUrl = layer.canvas.toDataURL('image/png');
+          broadcastCollab({
+            type: 'layer-sync',
+            layer: {
+              id: layer.id,
+              ownerId: layer.ownerId || clientId,
+              name: layer.name,
+              visible: layer.visible,
+              blendMode: layer.blendMode,
+              opacity: layer.opacity ?? 1,
+              dataUrl
+            }
+          });
+        } catch (_) {}
+      }
+
+      function handleCollabMessage(msg) {
+        if (!msg || msg.fromId === clientId || msg.roomCode !== collabRoomCode) return;
+        if (msg.type === 'hello' || msg.type === 'heartbeat') {
+          collabUsers.set(msg.fromId, { username: msg.username, role: msg.role });
+          renderCollabUsers();
+          if (msg.type === 'hello' && collabMode === 'host') {
+            broadcastCollab({
+              type: 'welcome',
+              width: canvasWidth,
+              height: canvasHeight,
+              dpi: canvasDpi,
+              hostUsername: 'HOST'
+            });
+            for (const l of layers) syncLayerToCollab(l);
+          }
+        } else if (msg.type === 'welcome' && collabMode === 'join') {
+          if (!canvasOpen) {
+            initCanvas(msg.width || 1200, msg.height || 900, msg.dpi || 300);
+            layers = [];
+            ensureCollabLayersForUser(clientId, collabUsername);
+            activeLayerId = layers[layers.length - 1].id;
+            renderLayers();
+            composite();
+            applyCollabLocks();
+          }
+        } else if (msg.type === 'bye') {
+          const leaving = collabUsers.get(msg.fromId);
+          collabUsers.delete(msg.fromId);
+          renderCollabUsers();
+          if (leaving) appendChatMessage('System', `${leaving.username} left the session.`, true);
+        } else if (msg.type === 'chat') {
+          appendChatMessage(msg.username || 'Peer', msg.text || '', false);
+        } else if (msg.type === 'layer-sync' && msg.layer && canvasOpen) {
+          const info = msg.layer;
+          let target = layers.find(l => l.id === info.id);
+          if (!target) {
+            const ownerCount = layers.filter(l => l.ownerId === info.ownerId).length;
+            if (info.ownerId && ownerCount >= MAX_COLLAB_LAYERS_PER_USER) return;
+            target = createLayer(info.name, null, info.ownerId || msg.fromId);
+            target.id = info.id;
+            layers.push(target);
+          }
+          target.name = info.name;
+          target.visible = info.visible;
+          target.blendMode = info.blendMode;
+          target.opacity = info.opacity ?? 1;
+          const img = new Image();
+          img.onload = () => {
+            const tctx = target.canvas.getContext('2d');
+            tctx.clearRect(0, 0, canvasWidth, canvasHeight);
+            tctx.drawImage(img, 0, 0);
+            renderLayers();
+            composite();
+          };
+          img.src = info.dataUrl;
+        }
+      }
+
+      function openCollabModal(mode) {
+        collabPendingAction = mode;
+        if (mode === 'host') {
+          collabModalTitle.textContent = 'Host Collaborative Session';
+          collabUsernameInput.value = 'HOST';
+          collabUsernameInput.readOnly = true;
+          collabCodeField.style.display = 'none';
+          collabModalConfirmBtn.textContent = 'Start Hosting';
+        } else {
+          collabModalTitle.textContent = 'Join Collaborative Session';
+          collabUsernameInput.value = collabUsername && collabUsername !== 'HOST' ? collabUsername : '';
+          collabUsernameInput.readOnly = false;
+          collabCodeField.style.display = 'flex';
+          collabJoinCodeInput.value = '';
+          collabModalConfirmBtn.textContent = 'Join Session';
+        }
+        collabModal.classList.add('open');
+        setTimeout(() => (mode === 'host' ? collabModalConfirmBtn : collabJoinCodeInput).focus(), 20);
+      }
+
+      function startCollabSession(mode, username, code) {
+        collabMode = mode;
+        collabRoomCode = code;
+        collabUsername = mode === 'host' ? 'HOST' : username;
+
+        if (!canvasOpen) {
+          initCanvas(1200, 900, 300);
+        }
+        if (mode === 'host') {
+          // Keep background + set up 2 independent layers for HOST
+          const owned = layers.filter(l => l.ownerId === clientId);
+          if (owned.length === 0) {
+            const l1 = createLayer('HOST - Layer 1', null, clientId);
+            const l2 = createLayer('HOST - Layer 2', null, clientId);
+            layers.push(l1, l2);
+            activeLayerId = l2.id;
+          }
+        } else {
+          ensureCollabLayersForUser(clientId, collabUsername);
+          const mine = layers.filter(l => l.ownerId === clientId);
+          if (mine.length) activeLayerId = mine[mine.length - 1].id;
+        }
+
+        collabUsers.clear();
+        collabUsers.set(clientId, { username: collabUsername, role: mode });
+        renderCollabUsers();
+        chatMessages.innerHTML = '';
+        appendChatMessage('System', `${collabUsername} entered room ${collabRoomCode}.`, true);
+
+        if (collabChannel) collabChannel.close();
+        collabChannel = new BroadcastChannel('juumpei-collab-' + collabRoomCode);
+        collabChannel.onmessage = e => handleCollabMessage(e.data);
+
+        broadcastCollab({ type: 'hello', username: collabUsername, role: mode });
+        for (const l of layers) {
+          if (l.ownerId === clientId) syncLayerToCollab(l);
+        }
+
+        if (collabHeartbeatTimer) clearInterval(collabHeartbeatTimer);
+        collabHeartbeatTimer = setInterval(() => {
+          broadcastCollab({ type: 'heartbeat', username: collabUsername, role: collabMode });
+        }, 4000);
+
+        applyCollabLocks();
+        renderLayers();
+        composite();
+        status.textContent = mode === 'host'
+          ? `Hosting session ${collabRoomCode} as HOST (Resize/Close/Load PSD locked)`
+          : `Joined session ${collabRoomCode} as ${collabUsername}`;
+      }
+
+      function teardownCollabSession() {
+        broadcastCollab({ type: 'bye', username: collabUsername });
+        if (collabHeartbeatTimer) { clearInterval(collabHeartbeatTimer); collabHeartbeatTimer = null; }
+        if (collabChannel) { collabChannel.close(); collabChannel = null; }
+        collabMode = null;
+        collabRoomCode = '';
+        collabUsers.clear();
+        renderCollabUsers();
+        applyCollabLocks();
+        status.textContent = 'Left collaborative session';
+      }
+
+      hostCollabBtn.onclick = () => openCollabModal('host');
+      joinCollabBtn.onclick = () => openCollabModal('join');
+      collabModalCancelBtn.onclick = () => collabModal.classList.remove('open');
+      collabModalConfirmBtn.onclick = () => {
+        if (collabPendingAction === 'host') {
+          const code = generateJoinCode();
+          collabModal.classList.remove('open');
+          startCollabSession('host', 'HOST', code);
+        } else {
+          const code = (collabJoinCodeInput.value || '').trim().toUpperCase();
+          const uname = (collabUsernameInput.value || '').trim();
+          if (!code) { status.textContent = 'Please enter a join code'; collabJoinCodeInput.focus(); return; }
+          if (!uname) { status.textContent = 'Please choose a username'; collabUsernameInput.focus(); return; }
+          collabModal.classList.remove('open');
+          startCollabSession('join', uname, code);
+        }
+      };
+
+      collabCodePill.onclick = () => {
+        if (!collabRoomCode) return;
+        navigator.clipboard?.writeText?.(collabRoomCode).catch(() => {});
+        status.textContent = `Copied join code: ${collabRoomCode}`;
+      };
+
+      leaveCollabBtn.onclick = () => { if (collabMode) leaveCollabModal.classList.add('open'); };
+      leaveCancelBtn.onclick = () => leaveCollabModal.classList.remove('open');
+      leaveConfirmBtn.onclick = () => { leaveCollabModal.classList.remove('open'); teardownCollabSession(); };
+      leaveSavePsdBtn.onclick = () => {
+        leaveCollabModal.classList.remove('open');
+        if (canvasOpen) exportPsd();
+        teardownCollabSession();
+      };
+
+      chatForm.addEventListener('submit', e => {
+        e.preventDefault();
+        if (!collabMode) return;
+        const text = (chatInput.value || '').trim();
+        if (!text) return;
+        appendChatMessage(collabUsername, text, false);
+        broadcastCollab({ type: 'chat', username: collabUsername, text });
+        chatInput.value = '';
+      });
 
       // Presets
       const PRESET_TOOLS = ['pen', 'pencil', 'line', 'eraser', 'smudge', 'outline'];
@@ -1320,7 +2003,7 @@
         return c;
       }
 
-      function createLayer(name, fillColor = null) {
+      function createLayer(name, fillColor = null, ownerId = null) {
         const c = document.createElement('canvas');
         c.width = canvasWidth; c.height = canvasHeight;
         if (fillColor) {
@@ -1328,7 +2011,7 @@
           cctx.fillStyle = fillColor;
           cctx.fillRect(0, 0, canvasWidth, canvasHeight);
         }
-        return { id: layerCounter++, name: name || `Layer ${layerCounter - 1}`, canvas: c, visible: true, blendMode: 'normal', opacity: 1 };
+        return { id: layerCounter++, name: name || `Layer ${layerCounter - 1}`, canvas: c, visible: true, blendMode: 'normal', opacity: 1, ownerId };
       }
 
       function getActiveLayer() { return layers.find(l => l.id === activeLayerId) || layers[layers.length - 1] || null; }
@@ -1350,6 +2033,7 @@
           tctx.clearRect(0, 0, canvasWidth, canvasHeight);
           tctx.drawImage(entry.snapshot, 0, 0);
           composite();
+          syncLayerToCollab(target);
           status.textContent = 'Undid last action';
         }
       }
@@ -1364,6 +2048,7 @@
           tctx.clearRect(0, 0, canvasWidth, canvasHeight);
           tctx.drawImage(entry.snapshot, 0, 0);
           composite();
+          syncLayerToCollab(target);
           status.textContent = 'Redid action';
         }
       }
@@ -1424,9 +2109,7 @@
           for (let i = 0; i < data.length; i += 4) {
             const n = Math.random();
             if (n > 0.28) {
-              data[i] = r;
-              data[i + 1] = g;
-              data[i + 2] = b;
+              data[i] = r; data[i + 1] = g; data[i + 2] = b;
               data[i + 3] = Math.floor((n - 0.28) / 0.72 * 235);
             }
           }
@@ -1526,20 +2209,14 @@
       // Smart Shape detection & rendering
       function simplifyPolygonRDP(points, epsilon) {
         if (points.length < 3) return points.slice();
-        let maxDist = 0;
-        let idx = 0;
-        const start = points[0];
-        const end = points[points.length - 1];
-        const dx = end.x - start.x;
-        const dy = end.y - start.y;
+        let maxDist = 0, idx = 0;
+        const start = points[0], end = points[points.length - 1];
+        const dx = end.x - start.x, dy = end.y - start.y;
         const len = Math.hypot(dx, dy) || 1;
         for (let i = 1; i < points.length - 1; i++) {
           const p = points[i];
           const dist = Math.abs(dy * p.x - dx * p.y + end.x * start.y - end.y * start.x) / len;
-          if (dist > maxDist) {
-            maxDist = dist;
-            idx = i;
-          }
+          if (dist > maxDist) { maxDist = dist; idx = i; }
         }
         if (maxDist > epsilon) {
           const left = simplifyPolygonRDP(points.slice(0, idx + 1), epsilon);
@@ -1552,132 +2229,80 @@
       function detectSmartShape(pts) {
         if (!pts || pts.length < 4) return null;
         const first = pts[0], last = pts[pts.length - 1];
-        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-        let pathLen = 0;
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity, pathLen = 0;
         for (let i = 0; i < pts.length; i++) {
           const p = pts[i];
-          if (p.x < minX) minX = p.x;
-          if (p.x > maxX) maxX = p.x;
-          if (p.y < minY) minY = p.y;
-          if (p.y > maxY) maxY = p.y;
+          if (p.x < minX) minX = p.x; if (p.x > maxX) maxX = p.x;
+          if (p.y < minY) minY = p.y; if (p.y > maxY) maxY = p.y;
           if (i > 0) pathLen += Math.hypot(p.x - pts[i - 1].x, p.y - pts[i - 1].y);
         }
-        const bw = maxX - minX, bh = maxY - minY;
-        const diag = Math.hypot(bw, bh);
+        const bw = maxX - minX, bh = maxY - minY, diag = Math.hypot(bw, bh);
         if (diag < 18 || pathLen < 18) return null;
-
         const endDist = Math.hypot(last.x - first.x, last.y - first.y);
         if (endDist < Math.max(30, diag * 0.28) && pts.length >= 8) {
           const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
           const rx = Math.max(4, bw / 2), ry = Math.max(4, bh / 2);
-
           const closedPts = pts.concat([first]);
           let simplified = simplifyPolygonRDP(closedPts, Math.max(8, diag * 0.065));
           if (simplified.length > 1) simplified.pop();
-
-          const minVertDist = Math.max(12, diag * 0.08);
-          const verts = [];
+          const minVertDist = Math.max(12, diag * 0.08), verts = [];
           for (const v of simplified) {
-            if (!verts.length || Math.hypot(v.x - verts[verts.length - 1].x, v.y - verts[verts.length - 1].y) >= minVertDist) {
-              verts.push(v);
-            }
+            if (!verts.length || Math.hypot(v.x - verts[verts.length - 1].x, v.y - verts[verts.length - 1].y) >= minVertDist) verts.push(v);
           }
-          if (verts.length > 2 && Math.hypot(verts[0].x - verts[verts.length - 1].x, verts[0].y - verts[verts.length - 1].y) < minVertDist) {
-            verts.pop();
-          }
-
-          if (verts.length === 3) {
-            return { type: 'polygon', cx, cy, points: verts, label: 'Triangle' };
-          }
+          if (verts.length > 2 && Math.hypot(verts[0].x - verts[verts.length - 1].x, verts[0].y - verts[verts.length - 1].y) < minVertDist) verts.pop();
+          if (verts.length === 3) return { type: 'polygon', cx, cy, points: verts, label: 'Triangle' };
           if (verts.length >= 5 && verts.length <= 8) {
             const names = { 5: 'Pentagon', 6: 'Hexagon', 7: 'Heptagon', 8: 'Octagon' };
             return { type: 'polygon', cx, cy, points: verts, label: names[verts.length] || `${verts.length}-gon` };
           }
-
-          let ellipseErr = 0;
-          let rectErr = 0;
+          let ellipseErr = 0, rectErr = 0;
           for (const p of pts) {
-            const nx = Math.abs(p.x - cx) / rx;
-            const ny = Math.abs(p.y - cy) / ry;
+            const nx = Math.abs(p.x - cx) / rx, ny = Math.abs(p.y - cy) / ry;
             ellipseErr += Math.abs(Math.hypot(nx, ny) - 1);
             rectErr += Math.abs(Math.max(nx, ny) - 1);
           }
-          ellipseErr /= pts.length;
-          rectErr /= pts.length;
-          if (rectErr < ellipseErr * 0.85) {
-            return { type: 'rect', cx, cy, w: bw, h: bh, label: 'Rectangle' };
-          }
-          if (verts.length === 4 && ellipseErr > 0.14) {
-            return { type: 'polygon', cx, cy, points: verts, label: 'Quad' };
-          }
+          ellipseErr /= pts.length; rectErr /= pts.length;
+          if (rectErr < ellipseErr * 0.85) return { type: 'rect', cx, cy, w: bw, h: bh, label: 'Rectangle' };
+          if (verts.length === 4 && ellipseErr > 0.14) return { type: 'polygon', cx, cy, points: verts, label: 'Quad' };
           return { type: 'ellipse', cx, cy, rx, ry, label: Math.abs(rx - ry) < Math.max(rx, ry) * 0.15 ? 'Circle' : 'Ellipse' };
         }
-
         let maxDev = 0;
         const lineLen = Math.max(1, endDist);
         for (const p of pts) {
           const dev = Math.abs((last.y - first.y) * p.x - (last.x - first.x) * p.y + last.x * first.y - last.y * first.x) / lineLen;
           if (dev > maxDev) maxDev = dev;
         }
-        if (maxDev < Math.max(12, lineLen * 0.08)) {
-          return { type: 'line', x1: first.x, y1: first.y, x2: last.x, y2: last.y, label: 'Line' };
-        }
+        if (maxDev < Math.max(12, lineLen * 0.08)) return { type: 'line', x1: first.x, y1: first.y, x2: last.x, y2: last.y, label: 'Line' };
         return null;
       }
 
       function renderSmartShapeToContext(targetCtx, shape, tf = { scale: 1, rot: 0 }) {
         if (!shape) return;
-        const scale = tf.scale ?? 1;
-        const rot = tf.rot ?? 0;
+        const scale = tf.scale ?? 1, rot = tf.rot ?? 0;
         targetCtx.save();
         targetCtx.lineWidth = Math.max(1, Number(sizeRange.value));
-        targetCtx.lineCap = 'round';
-        targetCtx.lineJoin = 'round';
+        targetCtx.lineCap = 'round'; targetCtx.lineJoin = 'round';
         targetCtx.strokeStyle = getActivePaintStyle(targetCtx);
         if (shape.type === 'line') {
           const mx = (shape.x1 + shape.x2) / 2, my = (shape.y1 + shape.y2) / 2;
-          targetCtx.translate(mx, my);
-          targetCtx.rotate(rot);
-          targetCtx.scale(scale, scale);
-          targetCtx.beginPath();
-          targetCtx.moveTo(shape.x1 - mx, shape.y1 - my);
-          targetCtx.lineTo(shape.x2 - mx, shape.y2 - my);
-          targetCtx.stroke();
+          targetCtx.translate(mx, my); targetCtx.rotate(rot); targetCtx.scale(scale, scale);
+          targetCtx.beginPath(); targetCtx.moveTo(shape.x1 - mx, shape.y1 - my); targetCtx.lineTo(shape.x2 - mx, shape.y2 - my); targetCtx.stroke();
         } else if (shape.type === 'ellipse') {
-          targetCtx.translate(shape.cx, shape.cy);
-          targetCtx.rotate(rot);
-          targetCtx.scale(scale, scale);
-          targetCtx.beginPath();
-          targetCtx.ellipse(0, 0, shape.rx, shape.ry, 0, 0, Math.PI * 2);
-          targetCtx.stroke();
+          targetCtx.translate(shape.cx, shape.cy); targetCtx.rotate(rot); targetCtx.scale(scale, scale);
+          targetCtx.beginPath(); targetCtx.ellipse(0, 0, shape.rx, shape.ry, 0, 0, Math.PI * 2); targetCtx.stroke();
         } else if (shape.type === 'rect') {
-          targetCtx.translate(shape.cx, shape.cy);
-          targetCtx.rotate(rot);
-          targetCtx.scale(scale, scale);
-          targetCtx.beginPath();
-          targetCtx.rect(-shape.w / 2, -shape.h / 2, shape.w, shape.h);
-          targetCtx.stroke();
+          targetCtx.translate(shape.cx, shape.cy); targetCtx.rotate(rot); targetCtx.scale(scale, scale);
+          targetCtx.beginPath(); targetCtx.rect(-shape.w / 2, -shape.h / 2, shape.w, shape.h); targetCtx.stroke();
         } else if (shape.type === 'polygon' && shape.points && shape.points.length >= 3) {
-          targetCtx.translate(shape.cx, shape.cy);
-          targetCtx.rotate(rot);
-          targetCtx.scale(scale, scale);
-          targetCtx.beginPath();
-          targetCtx.moveTo(shape.points[0].x - shape.cx, shape.points[0].y - shape.cy);
-          for (let i = 1; i < shape.points.length; i++) {
-            targetCtx.lineTo(shape.points[i].x - shape.cx, shape.points[i].y - shape.cy);
-          }
-          targetCtx.closePath();
-          targetCtx.stroke();
+          targetCtx.translate(shape.cx, shape.cy); targetCtx.rotate(rot); targetCtx.scale(scale, scale);
+          targetCtx.beginPath(); targetCtx.moveTo(shape.points[0].x - shape.cx, shape.points[0].y - shape.cy);
+          for (let i = 1; i < shape.points.length; i++) targetCtx.lineTo(shape.points[i].x - shape.cx, shape.points[i].y - shape.cy);
+          targetCtx.closePath(); targetCtx.stroke();
         }
         targetCtx.restore();
       }
 
-      function clearSmartShapeTimer() {
-        if (smartShapeTimer) {
-          clearTimeout(smartShapeTimer);
-          smartShapeTimer = null;
-        }
-      }
+      function clearSmartShapeTimer() { if (smartShapeTimer) { clearTimeout(smartShapeTimer); smartShapeTimer = null; } }
 
       function scheduleSmartShapeCheck() {
         clearSmartShapeTimer();
@@ -1686,12 +2311,8 @@
           if (!drawing || smartShapeSnapped) return;
           const shape = detectSmartShape(smartShapePts);
           if (!shape || !strokeBufferCanvas) return;
-          smartShapeSnapped = true;
-          smartShapeData = shape;
-          smartShapeLabel = shape.label;
-          const origin = shape.type === 'line'
-            ? { x: (shape.x1 + shape.x2) / 2, y: (shape.y1 + shape.y2) / 2 }
-            : { x: shape.cx, y: shape.cy };
+          smartShapeSnapped = true; smartShapeData = shape; smartShapeLabel = shape.label;
+          const origin = shape.type === 'line' ? { x: (shape.x1 + shape.x2) / 2, y: (shape.y1 + shape.y2) / 2 } : { x: shape.cx, y: shape.cy };
           smartShapeOrigin = origin;
           const holdPt = smartShapePts[smartShapePts.length - 1] || origin;
           smartShapeBaseDist = Math.max(8, Math.hypot(holdPt.x - origin.x, holdPt.y - origin.y));
@@ -1706,46 +2327,24 @@
       }
 
       // === MODULE: SELECTION (Mask-First, Zero-Simplification) ===
-      function createMaskCanvas() {
-        const c = document.createElement('canvas');
-        c.width = canvasWidth;
-        c.height = canvasHeight;
-        return c;
-      }
-
+      function createMaskCanvas() { const c = document.createElement('canvas'); c.width = canvasWidth; c.height = canvasHeight; return c; }
       function sanitizeRawLassoPoints(pts) {
         if (!Array.isArray(pts) || pts.length === 0) return [];
         const out = [pts[0]];
         for (let i = 1; i < pts.length; i++) {
-          const prev = out[out.length - 1];
-          const cur = pts[i];
+          const prev = out[out.length - 1], cur = pts[i];
           if (Math.hypot(cur.x - prev.x, cur.y - prev.y) >= 0.5) out.push(cur);
         }
         return out;
       }
-
-      function rasterizeRectOpToMask(x, y, w, h) {
-        const m = createMaskCanvas();
-        const mctx = m.getContext('2d');
-        mctx.fillStyle = '#000000';
-        mctx.fillRect(x, y, w, h);
-        return m;
-      }
-
+      function rasterizeRectOpToMask(x, y, w, h) { const m = createMaskCanvas(); const mctx = m.getContext('2d'); mctx.fillStyle = '#000000'; mctx.fillRect(x, y, w, h); return m; }
       function rasterizeRawLassoToMask(pts) {
-        const clean = sanitizeRawLassoPoints(pts);
-        const m = createMaskCanvas();
+        const clean = sanitizeRawLassoPoints(pts); const m = createMaskCanvas();
         if (clean.length < 3) return m;
-        const mctx = m.getContext('2d');
-        mctx.fillStyle = '#000000';
-        mctx.beginPath();
-        mctx.moveTo(clean[0].x, clean[0].y);
+        const mctx = m.getContext('2d'); mctx.fillStyle = '#000000'; mctx.beginPath(); mctx.moveTo(clean[0].x, clean[0].y);
         for (let i = 1; i < clean.length; i++) mctx.lineTo(clean[i].x, clean[i].y);
-        mctx.closePath();
-        mctx.fill('nonzero');
-        return m;
+        mctx.closePath(); mctx.fill('nonzero'); return m;
       }
-
       function computeMaskBounds(mask) {
         if (!mask) return null;
         const data = mask.getContext('2d').getImageData(0, 0, canvasWidth, canvasHeight).data;
@@ -1754,143 +2353,54 @@
           const row = y * canvasWidth * 4;
           for (let x = 0; x < canvasWidth; x++) {
             if (data[row + x * 4 + 3] > 32) {
-              if (x < minX) minX = x;
-              if (x > maxX) maxX = x;
-              if (y < minY) minY = y;
-              if (y > maxY) maxY = y;
+              if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y;
             }
           }
         }
         if (maxX < minX || maxY < minY) return null;
         return { x: minX, y: minY, w: maxX - minX + 1, h: maxY - minY + 1 };
       }
-
       function buildSelectionPreviewCanvas(mask) {
         if (!mask) return null;
-        const prev = createMaskCanvas();
-        const pctx = prev.getContext('2d');
-        pctx.drawImage(mask, 0, 0);
-        pctx.globalCompositeOperation = 'source-in';
-        pctx.fillStyle = 'rgba(59, 111, 216, 0.14)';
-        pctx.fillRect(0, 0, canvasWidth, canvasHeight);
-
-        const edge = createMaskCanvas();
-        const ectx = edge.getContext('2d');
+        const prev = createMaskCanvas(); const pctx = prev.getContext('2d');
+        pctx.drawImage(mask, 0, 0); pctx.globalCompositeOperation = 'source-in'; pctx.fillStyle = 'rgba(59, 111, 216, 0.14)'; pctx.fillRect(0, 0, canvasWidth, canvasHeight);
+        const edge = createMaskCanvas(); const ectx = edge.getContext('2d');
         for (const [dx, dy] of [[-1,0],[1,0],[0,-1],[0,1]]) ectx.drawImage(mask, dx, dy);
-        ectx.globalCompositeOperation = 'destination-out';
-        ectx.drawImage(mask, 0, 0);
-
-        pctx.globalCompositeOperation = 'source-over';
-        pctx.drawImage(edge, 0, 0);
-        pctx.globalCompositeOperation = 'source-in';
-        pctx.fillStyle = '#5b8cff';
-        pctx.fillRect(0, 0, canvasWidth, canvasHeight);
+        ectx.globalCompositeOperation = 'destination-out'; ectx.drawImage(mask, 0, 0);
+        pctx.globalCompositeOperation = 'source-over'; pctx.drawImage(edge, 0, 0);
+        pctx.globalCompositeOperation = 'source-in'; pctx.fillStyle = '#5b8cff'; pctx.fillRect(0, 0, canvasWidth, canvasHeight);
         return prev;
       }
-
-      function syncSelectionCompatFields() {
-        if (!selection || !selection.bounds) return;
-        selection.x = selection.bounds.x;
-        selection.y = selection.bounds.y;
-        selection.w = selection.bounds.w;
-        selection.h = selection.bounds.h;
-      }
-
+      function syncSelectionCompatFields() { if (!selection || !selection.bounds) return; selection.x = selection.bounds.x; selection.y = selection.bounds.y; selection.w = selection.bounds.w; selection.h = selection.bounds.h; }
       function shiftSelectionMaskCommitted(dx, dy) {
         if (!selection || !selection.mask) return;
-        const shifted = createMaskCanvas();
-        shifted.getContext('2d').drawImage(selection.mask, dx, dy);
-        selection.mask = shifted;
-        selection.offsetX = 0;
-        selection.offsetY = 0;
-        selection.previewOffsetX = 0;
-        selection.previewOffsetY = 0;
+        const shifted = createMaskCanvas(); shifted.getContext('2d').drawImage(selection.mask, dx, dy);
+        selection.mask = shifted; selection.offsetX = 0; selection.offsetY = 0; selection.previewOffsetX = 0; selection.previewOffsetY = 0;
         selection.bounds = computeMaskBounds(selection.mask);
-        if (!selection.bounds) {
-          selection = null;
-          return;
-        }
-        syncSelectionCompatFields();
-        selection.preview = buildSelectionPreviewCanvas(selection.mask);
+        if (!selection.bounds) { selection = null; return; }
+        syncSelectionCompatFields(); selection.preview = buildSelectionPreviewCanvas(selection.mask);
       }
-
-      function applySelectionClip(targetCtx) {
-        if (!selection || !selection.bounds) return;
-        targetCtx.beginPath();
-        targetCtx.rect(selection.bounds.x, selection.bounds.y, selection.bounds.w, selection.bounds.h);
-        targetCtx.clip();
-      }
-
+      function applySelectionClip(targetCtx) { if (!selection || !selection.bounds) return; targetCtx.beginPath(); targetCtx.rect(selection.bounds.x, selection.bounds.y, selection.bounds.w, selection.bounds.h); targetCtx.clip(); }
       function applySelectionOpMask(opMask, opMode = 'replace') {
         const effectiveMode = (!selection || !selection.mask || opMode === 'replace') ? 'replace' : opMode;
-        let nextMask = createMaskCanvas();
-        const nctx = nextMask.getContext('2d');
-        if (effectiveMode === 'replace') {
-          nctx.drawImage(opMask, 0, 0);
-        } else if (effectiveMode === 'add') {
-          nctx.drawImage(selection.mask, 0, 0);
-          nctx.drawImage(opMask, 0, 0);
-        } else if (effectiveMode === 'subtract') {
-          nctx.drawImage(selection.mask, 0, 0);
-          nctx.globalCompositeOperation = 'destination-out';
-          nctx.drawImage(opMask, 0, 0);
-        } else if (effectiveMode === 'intersect') {
-          nctx.drawImage(selection.mask, 0, 0);
-          nctx.globalCompositeOperation = 'destination-in';
-          nctx.drawImage(opMask, 0, 0);
-        }
+        const nextMask = createMaskCanvas(); const nctx = nextMask.getContext('2d');
+        if (effectiveMode === 'replace') nctx.drawImage(opMask, 0, 0);
+        else if (effectiveMode === 'add') { nctx.drawImage(selection.mask, 0, 0); nctx.drawImage(opMask, 0, 0); }
+        else if (effectiveMode === 'subtract') { nctx.drawImage(selection.mask, 0, 0); nctx.globalCompositeOperation = 'destination-out'; nctx.drawImage(opMask, 0, 0); }
+        else if (effectiveMode === 'intersect') { nctx.drawImage(selection.mask, 0, 0); nctx.globalCompositeOperation = 'destination-in'; nctx.drawImage(opMask, 0, 0); }
         const bounds = computeMaskBounds(nextMask);
-        if (!bounds) {
-          selection = null;
-          status.textContent = effectiveMode === 'intersect' ? 'Empty intersection — selection cleared' : 'Selection cleared';
-          return;
-        }
-        selection = {
-          mask: nextMask,
-          preview: buildSelectionPreviewCanvas(nextMask),
-          bounds,
-          offsetX: 0,
-          offsetY: 0,
-          previewOffsetX: 0,
-          previewOffsetY: 0,
-          x: bounds.x,
-          y: bounds.y,
-          w: bounds.w,
-          h: bounds.h,
-          points: null,
-          isGeo: false
-        };
+        if (!bounds) { selection = null; status.textContent = 'Selection cleared'; return; }
+        selection = { mask: nextMask, preview: buildSelectionPreviewCanvas(nextMask), bounds, offsetX: 0, offsetY: 0, previewOffsetX: 0, previewOffsetY: 0, x: bounds.x, y: bounds.y, w: bounds.w, h: bounds.h, points: null, isGeo: false };
         status.textContent = `Selection (${effectiveMode}): ${bounds.w} × ${bounds.h} — Shift+T to transform`;
       }
-
-      function applyMaskToBuffer(bufCanvas) {
-        if (!selection || !selection.mask || !bufCanvas) return;
-        const bctx = bufCanvas.getContext('2d');
-        bctx.save();
-        bctx.globalCompositeOperation = 'destination-in';
-        bctx.drawImage(selection.mask, 0, 0);
-        bctx.restore();
-      }
-
-      function commitSelectionPoints(pts, isGeo, opMode = 'replace') {
-        const clean = sanitizeRawLassoPoints(pts);
-        if (clean.length < 3) { if (opMode === 'replace') selection = null; return; }
-        const opMask = rasterizeRawLassoToMask(clean);
-        applySelectionOpMask(opMask, opMode);
-      }
-
+      function applyMaskToBuffer(bufCanvas) { if (!selection || !selection.mask || !bufCanvas) return; const bctx = bufCanvas.getContext('2d'); bctx.save(); bctx.globalCompositeOperation = 'destination-in'; bctx.drawImage(selection.mask, 0, 0); bctx.restore(); }
+      function commitSelectionPoints(pts, isGeo, opMode = 'replace') { const clean = sanitizeRawLassoPoints(pts); if (clean.length < 3) { if (opMode === 'replace') selection = null; return; } applySelectionOpMask(rasterizeRawLassoToMask(clean), opMode); }
       function fillLassoPath(pts, isGeo) {
-        const layer = getActiveLayer();
-        if (!layer || pts.length < 3) return;
-        pushUndoState(layer);
-        const lctx = layer.canvas.getContext('2d');
-        lctx.save();
+        const layer = getActiveLayer(); if (!layer || pts.length < 3) return;
+        pushUndoState(layer); const lctx = layer.canvas.getContext('2d'); lctx.save();
         if (isGeo) traceGeoPath(lctx, pts); else traceSmoothPath(lctx, pts, true);
-        lctx.globalAlpha = Number(opacityRange.value) / 100;
-        lctx.fillStyle = getActivePaintStyle(lctx);
-        lctx.fill();
-        lctx.restore();
-        selection = null;
+        lctx.globalAlpha = Number(opacityRange.value) / 100; lctx.fillStyle = getActivePaintStyle(lctx); lctx.fill(); lctx.restore();
+        selection = null; syncLayerToCollab(layer);
       }
 
       // Lettering Guide Stamp
@@ -1901,80 +2411,69 @@
         const alpha = (Number(opacityRange.value) / 100) * (isGhost ? 0.45 : 1);
         const spacing = Math.max(8, Math.min(48, Math.round(length / Math.max(3, lines * 3.2))));
         const totalHeight = (lines - 1) * spacing;
-        const startX = centerPt.x - length / 2;
-        const endX = centerPt.x + length / 2;
-        const startY = centerPt.y - totalHeight / 2;
-
-        targetCtx.save();
-        targetCtx.globalAlpha = alpha;
-        targetCtx.strokeStyle = colorPicker.value;
-        targetCtx.lineWidth = weight;
-        targetCtx.lineCap = 'butt';
+        const startX = centerPt.x - length / 2, endX = centerPt.x + length / 2, startY = centerPt.y - totalHeight / 2;
+        targetCtx.save(); targetCtx.globalAlpha = alpha; targetCtx.strokeStyle = colorPicker.value; targetCtx.lineWidth = weight; targetCtx.lineCap = 'butt';
         if (isGhost) targetCtx.setLineDash([6, 4]);
-        for (let i = 0; i < lines; i++) {
-          const y = startY + i * spacing;
-          targetCtx.beginPath();
-          targetCtx.moveTo(startX, y);
-          targetCtx.lineTo(endX, y);
-          targetCtx.stroke();
-        }
+        for (let i = 0; i < lines; i++) { const y = startY + i * spacing; targetCtx.beginPath(); targetCtx.moveTo(startX, y); targetCtx.lineTo(endX, y); targetCtx.stroke(); }
         targetCtx.restore();
       }
-
       function stampLetteringGuide(layer, pt) {
         if (!layer || !pt) return;
         pushUndoState(layer);
-        const stampCanvas = document.createElement('canvas');
-        stampCanvas.width = canvasWidth;
-        stampCanvas.height = canvasHeight;
-        const sctx = stampCanvas.getContext('2d');
-        drawLetteringGuideGeometry(sctx, pt, false);
+        const stampCanvas = document.createElement('canvas'); stampCanvas.width = canvasWidth; stampCanvas.height = canvasHeight;
+        drawLetteringGuideGeometry(stampCanvas.getContext('2d'), pt, false);
         applyMaskToBuffer(stampCanvas);
-
-        const lctx = layer.canvas.getContext('2d');
-        lctx.save();
-        applySelectionClip(lctx);
-        lctx.drawImage(stampCanvas, 0, 0);
-        lctx.restore();
-        composite();
+        const lctx = layer.canvas.getContext('2d'); lctx.save(); applySelectionClip(lctx); lctx.drawImage(stampCanvas, 0, 0); lctx.restore();
+        composite(); syncLayerToCollab(layer);
         status.textContent = `Stamped lettering guide (${letteringLinesRange.value} lines, ${letteringLengthRange.value}px, ${letteringWeightRange.value}px)`;
       }
 
       // Copy / Paste
-      function copyActiveLayerSelection() {
-        const layer = getActiveLayer();
-        if (!layer) return;
+      async function copyActiveLayerSelection() {
+        const layer = getActiveLayer(); if (!layer) return;
         const b = selection && selection.bounds ? selection.bounds : null;
-        const sx = b ? b.x : 0;
-        const sy = b ? b.y : 0;
-        const sw = b ? b.w : canvasWidth;
-        const sh = b ? b.h : canvasHeight;
-        const c = document.createElement('canvas');
-        c.width = sw;
-        c.height = sh;
-        const cctx = c.getContext('2d');
+        const sx = b ? b.x : 0, sy = b ? b.y : 0, sw = b ? b.w : canvasWidth, sh = b ? b.h : canvasHeight;
+        const c = document.createElement('canvas'); c.width = sw; c.height = sh; const cctx = c.getContext('2d');
         if (selection && selection.mask) {
-          cctx.save();
-          cctx.translate(-sx, -sy);
-          cctx.drawImage(layer.canvas, 0, 0);
-          cctx.globalCompositeOperation = 'destination-in';
-          cctx.drawImage(selection.mask, 0, 0);
-          cctx.restore();
-        } else {
-          cctx.drawImage(layer.canvas, sx, sy, sw, sh, 0, 0, sw, sh);
-        }
+          cctx.save(); cctx.translate(-sx, -sy); cctx.drawImage(layer.canvas, 0, 0); cctx.globalCompositeOperation = 'destination-in'; cctx.drawImage(selection.mask, 0, 0); cctx.restore();
+        } else cctx.drawImage(layer.canvas, sx, sy, sw, sh, 0, 0, sw, sh);
         internalClipboard = c;
-        status.textContent = `Copied (${sw} × ${sh})`;
+        if (navigator.clipboard && typeof ClipboardItem !== 'undefined' && navigator.clipboard.write) {
+          try {
+            const blob = await new Promise(resolve => c.toBlob(resolve, 'image/png'));
+            if (blob) { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); status.textContent = `Copied (${sw} × ${sh}) to clipboard`; return; }
+          } catch (_) {}
+        }
+        status.textContent = `Copied (${sw} × ${sh}) to internal clipboard`;
       }
 
-      function pasteClipboard() {
-        if (!canvasOpen || !internalClipboard) return;
-        const layer = getActiveLayer();
-        if (!layer) return;
+      async function pasteClipboard() {
+        if (!canvasOpen) return;
+        const layer = getActiveLayer(); if (!layer) return;
+        if (navigator.clipboard && navigator.clipboard.read) {
+          try {
+            const items = await navigator.clipboard.read();
+            let imageBlob = null;
+            for (const item of items) { const imgType = item.types.find(t => t.startsWith('image/')); if (imgType) { imageBlob = await item.getType(imgType); break; } }
+            if (imageBlob) {
+              const url = URL.createObjectURL(imageBlob);
+              try {
+                const img = await new Promise((resolve, reject) => { const el = new Image(); el.onload = () => resolve(el); el.onerror = reject; el.src = url; });
+                pushUndoState(layer);
+                const lctx = layer.canvas.getContext('2d'); lctx.save(); applySelectionClip(lctx);
+                const dest = (selection && selection.bounds) ? selection.bounds : { x: 0, y: 0, w: img.width, h: img.height };
+                lctx.drawImage(img, dest.x, dest.y, dest.w, dest.h); lctx.restore();
+                composite(); syncLayerToCollab(layer); status.textContent = `Pasted image (${img.width} × ${img.height})`; return;
+              } finally { URL.revokeObjectURL(url); }
+            }
+          } catch (_) {}
+        }
+        if (!internalClipboard) { status.textContent = 'Clipboard does not contain an image'; return; }
         pushUndoState(layer);
-        layer.canvas.getContext('2d').drawImage(internalClipboard, 0, 0);
-        composite();
-        status.textContent = 'Pasted selection';
+        const lctx = layer.canvas.getContext('2d'); lctx.save(); applySelectionClip(lctx);
+        const destX = (selection && selection.bounds) ? selection.bounds.x : 0, destY = (selection && selection.bounds) ? selection.bounds.y : 0;
+        lctx.drawImage(internalClipboard, destX, destY); lctx.restore();
+        composite(); syncLayerToCollab(layer); status.textContent = 'Pasted selection';
       }
 
       // Shift+T Transform
@@ -1984,51 +2483,34 @@
         pushUndoState(layer);
         const b = selection.bounds || { x: selection.x, y: selection.y, w: selection.w, h: selection.h };
         const sx = b.x, sy = b.y, sw = b.w, sh = b.h;
-        const floating = document.createElement('canvas');
-        floating.width = sw; floating.height = sh;
-        const fctx = floating.getContext('2d');
-        fctx.save(); fctx.translate(-sx, -sy); applySelectionClip(fctx); fctx.drawImage(layer.canvas, 0, 0); fctx.restore();
-        const base = cloneCanvas(layer.canvas);
-        const bctx = base.getContext('2d');
-        bctx.save(); applySelectionClip(bctx); bctx.clearRect(0, 0, canvasWidth, canvasHeight); bctx.restore();
+        const floating = document.createElement('canvas'); floating.width = sw; floating.height = sh;
+        const fctx = floating.getContext('2d'); fctx.save(); fctx.translate(-sx, -sy); applySelectionClip(fctx); fctx.drawImage(layer.canvas, 0, 0); fctx.restore();
+        const base = cloneCanvas(layer.canvas); const bctx = base.getContext('2d'); bctx.save(); applySelectionClip(bctx); bctx.clearRect(0, 0, canvasWidth, canvasHeight); bctx.restore();
         transforming = true;
         tfState = { base, floating, cx: sx + sw / 2, cy: sy + sh / 2, w: sw, h: sh, angle: 0, mode: null, startPt: null, orig: null };
         status.textContent = 'Transform (Shift+T): Drag corners (scale), edges (distort), red dot (rotate), Enter to apply, Esc to cancel';
         composite();
       }
-
       function commitTransform() {
         if (!transforming || !tfState) return;
         const layer = getActiveLayer();
         if (layer) {
-          const lctx = layer.canvas.getContext('2d');
-          lctx.clearRect(0, 0, canvasWidth, canvasHeight);
-          lctx.drawImage(tfState.base, 0, 0);
+          const lctx = layer.canvas.getContext('2d'); lctx.clearRect(0, 0, canvasWidth, canvasHeight); lctx.drawImage(tfState.base, 0, 0);
           lctx.save(); lctx.translate(tfState.cx, tfState.cy); lctx.rotate(tfState.angle);
-          lctx.drawImage(tfState.floating, -tfState.w / 2, -tfState.h / 2, tfState.w, tfState.h);
-          lctx.restore();
+          lctx.drawImage(tfState.floating, -tfState.w / 2, -tfState.h / 2, tfState.w, tfState.h); lctx.restore();
+          syncLayerToCollab(layer);
         }
-        transforming = false; tfState = null; selection = null;
-        status.textContent = 'Transform applied';
-        composite();
+        transforming = false; tfState = null; selection = null; status.textContent = 'Transform applied'; composite();
       }
-
       function cancelTransform() {
         if (!transforming || !tfState) return;
         const layer = getActiveLayer();
-        if (layer) {
-          const entry = undoStack.pop();
-          if (entry) { const lctx = layer.canvas.getContext('2d'); lctx.clearRect(0, 0, canvasWidth, canvasHeight); lctx.drawImage(entry.snapshot, 0, 0); }
-        }
-        transforming = false; tfState = null;
-        status.textContent = 'Transform cancelled';
-        composite();
+        if (layer) { const entry = undoStack.pop(); if (entry) { const lctx = layer.canvas.getContext('2d'); lctx.clearRect(0, 0, canvasWidth, canvasHeight); lctx.drawImage(entry.snapshot, 0, 0); } }
+        transforming = false; tfState = null; status.textContent = 'Transform cancelled'; composite();
       }
-
       function getTransformHandles() {
         if (!tfState) return [];
-        const { cx, cy, w, h, angle } = tfState;
-        const cos = Math.cos(angle), sin = Math.sin(angle);
+        const { cx, cy, w, h, angle } = tfState, cos = Math.cos(angle), sin = Math.sin(angle);
         const toWorld = (lx, ly) => ({ x: cx + lx * cos - ly * sin, y: cy + lx * sin + ly * cos });
         const hw = w / 2, hh = h / 2;
         return [
@@ -2070,164 +2552,70 @@
           ctx.restore();
         }
 
-        // Line / Line Erase preview
         if ((tool === 'line' || tool === 'lineEraser') && drawing && lineStart && lineEnd) {
-          ctx.save();
-          applySelectionClip(ctx);
-          ctx.lineWidth = Number(sizeRange.value);
-          ctx.lineCap = 'round';
-          ctx.lineJoin = 'round';
-          if (tool === 'lineEraser') {
-            ctx.strokeStyle = 'rgba(255, 45, 69, 0.78)';
-            ctx.setLineDash([8, 6]);
-          } else {
-            ctx.globalAlpha = Number(opacityRange.value) / 100;
-            ctx.strokeStyle = getActivePaintStyle(ctx);
-          }
-          ctx.beginPath();
-          ctx.moveTo(lineStart.x, lineStart.y);
-          ctx.lineTo(lineEnd.x, lineEnd.y);
-          ctx.stroke();
-          ctx.restore();
+          ctx.save(); applySelectionClip(ctx); ctx.lineWidth = Number(sizeRange.value); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+          if (tool === 'lineEraser') { ctx.strokeStyle = 'rgba(255, 45, 69, 0.78)'; ctx.setLineDash([8, 6]); }
+          else { ctx.globalAlpha = Number(opacityRange.value) / 100; ctx.strokeStyle = getActivePaintStyle(ctx); }
+          ctx.beginPath(); ctx.moveTo(lineStart.x, lineStart.y); ctx.lineTo(lineEnd.x, lineEnd.y); ctx.stroke(); ctx.restore();
         }
+        if ((tool === 'lassoFill' || tool === 'lassoSelect') && drawing && lassoPoints.length > 1) drawLassoPreview(ctx, lassoPoints, true);
+        if (tool === 'geoLasso' && geoPoints.length > 0) drawLassoPreview(ctx, geoHoverPoint ? [...geoPoints, geoHoverPoint] : geoPoints, false);
+        if (tool === 'geoSelect' && geoSelectPoints.length > 0) drawLassoPreview(ctx, geoSelectHoverPoint ? [...geoSelectPoints, geoSelectHoverPoint] : geoSelectPoints, false);
+        if (tool === 'lettering' && letteringHover && !drawing) { ctx.save(); applySelectionClip(ctx); drawLetteringGuideGeometry(ctx, letteringHover, true); ctx.restore(); }
 
-        // Freehand Lasso Fill / Select preview
-        if ((tool === 'lassoFill' || tool === 'lassoSelect') && drawing && lassoPoints.length > 1) {
-          drawLassoPreview(ctx, lassoPoints, true);
-        }
-
-        // Geo Lasso preview
-        if (tool === 'geoLasso' && geoPoints.length > 0) {
-          const previewPts = geoHoverPoint ? [...geoPoints, geoHoverPoint] : geoPoints;
-          drawLassoPreview(ctx, previewPts, false);
-        }
-
-        // Geo Select preview
-        if (tool === 'geoSelect' && geoSelectPoints.length > 0) {
-          const previewPts = geoSelectHoverPoint ? [...geoSelectPoints, geoSelectHoverPoint] : geoSelectPoints;
-          drawLassoPreview(ctx, previewPts, false);
-        }
-
-        if (tool === 'lettering' && letteringHover && !drawing) {
-          ctx.save(); applySelectionClip(ctx);
-          drawLetteringGuideGeometry(ctx, letteringHover, true);
-          ctx.restore();
-        }
-
-        // Speed Lines red + focal crosshair & curved bezier preview
         if (tool === 'speedLine') {
           ctx.save();
           if (speedFocal) {
-            ctx.strokeStyle = '#ff2d45';
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            ctx.moveTo(speedFocal.x - 14, speedFocal.y);
-            ctx.lineTo(speedFocal.x + 14, speedFocal.y);
-            ctx.moveTo(speedFocal.x, speedFocal.y - 14);
-            ctx.lineTo(speedFocal.x, speedFocal.y + 14);
-            ctx.stroke();
+            ctx.strokeStyle = '#ff2d45'; ctx.lineWidth = 2; ctx.beginPath();
+            ctx.moveTo(speedFocal.x - 14, speedFocal.y); ctx.lineTo(speedFocal.x + 14, speedFocal.y);
+            ctx.moveTo(speedFocal.x, speedFocal.y - 14); ctx.lineTo(speedFocal.x, speedFocal.y + 14); ctx.stroke();
           }
           if (speedCurved.checked && speedCurvePts.length > 0) {
-            ctx.strokeStyle = '#5b8cff';
-            ctx.lineWidth = 2;
-            ctx.setLineDash([6, 4]);
-            if (speedCurvePts.length === 1 && speedHover) {
-              ctx.beginPath();
-              ctx.moveTo(speedCurvePts[0].x, speedCurvePts[0].y);
-              ctx.lineTo(speedHover.x, speedHover.y);
-              ctx.stroke();
-            } else if (speedCurvePts.length >= 3) {
+            ctx.strokeStyle = '#5b8cff'; ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
+            if (speedCurvePts.length === 1 && speedHover) { ctx.beginPath(); ctx.moveTo(speedCurvePts[0].x, speedCurvePts[0].y); ctx.lineTo(speedHover.x, speedHover.y); ctx.stroke(); }
+            else if (speedCurvePts.length >= 3) {
               const [p0, cp, p1] = speedCurvePts;
-              ctx.beginPath();
-              ctx.moveTo(p0.x, p0.y);
-              ctx.quadraticCurveTo(cp.x, cp.y, p1.x, p1.y);
-              ctx.stroke();
-              ctx.setLineDash([]);
-              ctx.fillStyle = '#ff2d45';
-              ctx.beginPath(); ctx.arc(cp.x, cp.y, 7, 0, Math.PI * 2); ctx.fill();
-              ctx.fillStyle = '#5b8cff';
-              ctx.beginPath(); ctx.arc(p0.x, p0.y, 5, 0, Math.PI * 2); ctx.fill();
-              ctx.beginPath(); ctx.arc(p1.x, p1.y, 5, 0, Math.PI * 2); ctx.fill();
+              ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.quadraticCurveTo(cp.x, cp.y, p1.x, p1.y); ctx.stroke();
+              ctx.setLineDash([]); ctx.fillStyle = '#ff2d45'; ctx.beginPath(); ctx.arc(cp.x, cp.y, 7, 0, Math.PI * 2); ctx.fill();
+              ctx.fillStyle = '#5b8cff'; ctx.beginPath(); ctx.arc(p0.x, p0.y, 5, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.arc(p1.x, p1.y, 5, 0, Math.PI * 2); ctx.fill();
             }
           }
           if (speedHover && !speedCurved.checked) {
-            ctx.strokeStyle = '#ff2d45';
-            ctx.lineWidth = 2;
-            ctx.setLineDash([]);
-            ctx.beginPath();
-            ctx.moveTo(speedHover.x - 16, speedHover.y);
-            ctx.lineTo(speedHover.x + 16, speedHover.y);
-            ctx.moveTo(speedHover.x, speedHover.y - 16);
-            ctx.lineTo(speedHover.x, speedHover.y + 16);
-            ctx.stroke();
+            ctx.strokeStyle = '#ff2d45'; ctx.lineWidth = 2; ctx.setLineDash([]); ctx.beginPath();
+            ctx.moveTo(speedHover.x - 16, speedHover.y); ctx.lineTo(speedHover.x + 16, speedHover.y);
+            ctx.moveTo(speedHover.x, speedHover.y - 16); ctx.lineTo(speedHover.x, speedHover.y + 16); ctx.stroke();
           }
           ctx.restore();
         }
 
         if (tool === 'rectSelect' && drawing && rectStart && rectEnd) {
-          const rx = Math.min(rectStart.x, rectEnd.x), ry = Math.min(rectStart.y, rectEnd.y);
-          const rw = Math.abs(rectEnd.x - rectStart.x), rh = Math.abs(rectEnd.y - rectStart.y);
-          ctx.save();
-          ctx.strokeStyle = selectionOp === 'subtract' ? '#ff2d45' : '#3b6fd8';
-          ctx.fillStyle = selectionOp === 'subtract' ? 'rgba(255, 45, 69, 0.14)' : 'rgba(59, 111, 216, 0.14)';
-          ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]);
-          ctx.fillRect(rx, ry, rw, rh); ctx.strokeRect(rx, ry, rw, rh);
-          ctx.restore();
+          const rx = Math.min(rectStart.x, rectEnd.x), ry = Math.min(rectStart.y, rectEnd.y), rw = Math.abs(rectEnd.x - rectStart.x), rh = Math.abs(rectEnd.y - rectStart.y);
+          ctx.save(); ctx.strokeStyle = selectionOp === 'subtract' ? '#ff2d45' : '#3b6fd8'; ctx.fillStyle = selectionOp === 'subtract' ? 'rgba(255, 45, 69, 0.14)' : 'rgba(59, 111, 216, 0.14)';
+          ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]); ctx.fillRect(rx, ry, rw, rh); ctx.strokeRect(rx, ry, rw, rh); ctx.restore();
         }
 
         if (tool === 'outline' && drawing && outlineStrokeCanvas) {
-          ctx.save();
-          applySelectionClip(ctx);
-          ctx.globalAlpha = Number(opacityRange.value) / 100;
-          ctx.drawImage(outlineStrokeCanvas, 0, 0);
-          ctx.restore();
+          ctx.save(); applySelectionClip(ctx); ctx.globalAlpha = Number(opacityRange.value) / 100; ctx.drawImage(outlineStrokeCanvas, 0, 0); ctx.restore();
         }
 
-        // Transform box overlay
         if (transforming && tfState) {
           const { cx, cy, w, h, angle } = tfState;
-          ctx.save();
-          ctx.translate(cx, cy);
-          ctx.rotate(angle);
-          ctx.strokeStyle = '#3b6fd8';
-          ctx.lineWidth = 1.5;
-          ctx.strokeRect(-w / 2, -h / 2, w, h);
-          ctx.beginPath();
-          ctx.moveTo(0, -h / 2);
-          ctx.lineTo(0, -h / 2 - 28);
-          ctx.stroke();
-          ctx.restore();
-
+          ctx.save(); ctx.translate(cx, cy); ctx.rotate(angle); ctx.strokeStyle = '#3b6fd8'; ctx.lineWidth = 1.5; ctx.strokeRect(-w / 2, -h / 2, w, h);
+          ctx.beginPath(); ctx.moveTo(0, -h / 2); ctx.lineTo(0, -h / 2 - 28); ctx.stroke(); ctx.restore();
           for (const hd of getTransformHandles()) {
-            ctx.save();
-            ctx.fillStyle = hd.id === 'rot' ? '#ff2d45' : '#ffffff';
-            ctx.strokeStyle = '#3b6fd8';
-            ctx.lineWidth = 1.5;
-            ctx.beginPath();
-            if (hd.id === 'rot') ctx.arc(hd.x, hd.y, 6, 0, Math.PI * 2);
-            else ctx.rect(hd.x - 5, hd.y - 5, 10, 10);
-            ctx.fill();
-            ctx.stroke();
-            ctx.restore();
+            ctx.save(); ctx.fillStyle = hd.id === 'rot' ? '#ff2d45' : '#ffffff'; ctx.strokeStyle = '#3b6fd8'; ctx.lineWidth = 1.5; ctx.beginPath();
+            if (hd.id === 'rot') ctx.arc(hd.x, hd.y, 6, 0, Math.PI * 2); else ctx.rect(hd.x - 5, hd.y - 5, 10, 10);
+            ctx.fill(); ctx.stroke(); ctx.restore();
           }
         }
 
-        // Active selection cached preview / marching ants outline
         if (selection && !transforming) {
           ctx.save();
-          if (selection.preview) {
-            ctx.drawImage(selection.preview, selection.offsetX || 0, selection.offsetY || 0);
-          } else {
-            ctx.strokeStyle = '#5b8cff';
-            ctx.lineWidth = 1.5;
-            ctx.setLineDash([5, 4]);
-            if (selection.points && selection.points.length >= 3) {
-              if (selection.isGeo) traceGeoPath(ctx, selection.points);
-              else traceSmoothPath(ctx, selection.points, true);
-            } else {
-              ctx.beginPath();
-              ctx.rect(selection.x, selection.y, selection.w, selection.h);
-            }
+          if (selection.preview) ctx.drawImage(selection.preview, selection.offsetX || 0, selection.offsetY || 0);
+          else {
+            ctx.strokeStyle = '#5b8cff'; ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]);
+            if (selection.points && selection.points.length >= 3) { if (selection.isGeo) traceGeoPath(ctx, selection.points); else traceSmoothPath(ctx, selection.points, true); }
+            else { ctx.beginPath(); ctx.rect(selection.x, selection.y, selection.w, selection.h); }
             ctx.stroke();
           }
           ctx.restore();
@@ -2239,8 +2627,7 @@
         const prevTool = tool;
         if (tool === 'geoLasso' && t !== 'geoLasso') { geoPoints = []; geoHoverPoint = null; composite(); }
         if (tool === 'geoSelect' && t !== 'geoSelect') { geoSelectPoints = []; geoSelectHoverPoint = null; composite(); }
-        lineStart = null; lineEnd = null;
-        tool = t;
+        lineStart = null; lineEnd = null; tool = t;
 
         document.querySelectorAll('#penBtn,#pencilBtn,#lineBtn,#eraserBtn,#lassoBtn,#lassoSelectBtn,#smudgeBtn,#outlineBtn,#speedLineBtn,#letteringBtn,#moveBtn,#eyedropperBtn,#zoomBtn')
           .forEach(b => b.classList.remove('active'));
@@ -2284,24 +2671,14 @@
         canvas.style.cursor = (isSpeed && !speedCurved.checked) ? 'none' : ((isLettering || (isSpeed && speedCurved.checked)) ? 'crosshair' : '');
         if (!isLettering) letteringHover = null;
         if (!isSpeed) { speedFocal = null; speedHover = null; speedCurvePts = []; draggingSpeedCtrl = false; }
-
-        if (isLettering) status.textContent = 'Lettering Guide stamp: click to stamp guides (Lines, Length, Weight, Color, Opacity)';
-        else if (t === 'lineEraser') status.textContent = 'Line Erase (drag to erase a straight line; I to switch back)';
-        else if (t === 'lassoSelect') status.textContent = 'Lasso Select (drag; L again for Geo Select)';
-        else if (t === 'geoSelect') status.textContent = 'Geo Select (click vertices; Enter/dbl-click; L for Lasso Fill)';
-        else if (t === 'lassoFill') status.textContent = 'Lasso Fill (drag; L again for Geo Fill)';
-        else if (t === 'geoLasso') status.textContent = 'Geo Lasso Fill (click vertices; Enter/dbl-click)';
-        else if (t === 'smudge') status.textContent = 'Smudge (drag to blend; hold Alt to drop color)';
-        else if (t === 'speedLine') status.textContent = speedCurved.checked
-          ? 'Speed Lines (Curved): click focal point, then start & end'
-          : 'Speed Lines (Focal): click focal point';
-        else status.textContent = `Tool: ${t}`;
+        status.textContent = `Tool: ${t}`;
         composite();
       }
 
       function setCanvasButtonsEnabled(enabled) {
-        ['resizeBtn','closeCanvasBtn','exportPngBtn','exportPsdBtn','addLayerBtn','delLayerBtn','fillLayerBtn','clearLayerBtn','undoBtn','redoBtn']
+        ['resizeBtn','closeCanvasBtn','exportPngBtn','exportPsdBtn','addLayerBtn','delLayerBtn','fillLayerBtn','clearLayerBtn','undoBtn','redoBtn','copyBtn','pasteBtn']
           .forEach(id => { const el = document.getElementById(id); if (el) el.disabled = !enabled; });
+        applyCollabLocks();
       }
 
       function initCanvas(w, h, dpi = 300) {
@@ -2311,8 +2688,12 @@
         canvas.width = canvasWidth; canvas.height = canvasHeight;
         canvasOpen = true; zoomIndex = 1; panOffsetX = 0; panOffsetY = 0; flippedHorizontal = false;
         selection = null; transforming = false; tfState = null; undoStack = []; redoStack = [];
-        layers = [createLayer('Background', '#ffffff'), createLayer('Layer 1')];
-        activeLayerId = layers[1].id;
+        const bgLayer = createLayer('Background', '#ffffff');
+        bgLayer.blendMode = 'normal';
+        const mulLayer = createLayer('Multiply');
+        mulLayer.blendMode = 'multiply';
+        layers = [bgLayer, mulLayer];
+        activeLayerId = mulLayer.id;
         canvas.style.display = 'block'; emptyState.style.display = 'none';
         setCanvasButtonsEnabled(true); applyZoomAndPan(); renderLayers(); composite();
       }
@@ -2325,124 +2706,63 @@
         layerList.innerHTML = ''; setCanvasButtonsEnabled(false); applyZoomAndPan();
       }
 
-      // Layer context menu & delete modal helpers
-      function closeLayerContextMenu() {
-        layerContextMenu.classList.remove('open');
-        contextTargetLayerId = null;
-      }
-
+      function closeLayerContextMenu() { layerContextMenu.classList.remove('open'); contextTargetLayerId = null; }
       function openLayerContextMenu(e, layerId) {
-        e.preventDefault();
-        e.stopPropagation();
-        contextTargetLayerId = layerId;
-        activeLayerId = layerId;
-        renderLayers();
-
+        e.preventDefault(); e.stopPropagation();
+        contextTargetLayerId = layerId; activeLayerId = layerId; renderLayers();
         const idx = layers.findIndex(l => l.id === layerId);
         ctxMoveUpBtn.disabled = idx === -1 || idx >= layers.length - 1;
         ctxMoveDownBtn.disabled = idx <= 0;
         ctxMergeDownBtn.disabled = idx <= 0;
         ctxDeleteLayerBtn.disabled = layers.length <= 1;
-
         layerContextMenu.classList.add('open');
-        const menuW = 180;
-        const menuH = 140;
-        const x = Math.min(window.innerWidth - menuW - 8, Math.max(8, e.clientX));
-        const y = Math.min(window.innerHeight - menuH - 8, Math.max(8, e.clientY));
-        layerContextMenu.style.left = `${x}px`;
-        layerContextMenu.style.top = `${y}px`;
+        const x = Math.min(window.innerWidth - 188, Math.max(8, e.clientX));
+        const y = Math.min(window.innerHeight - 148, Math.max(8, e.clientY));
+        layerContextMenu.style.left = `${x}px`; layerContextMenu.style.top = `${y}px`;
       }
-
       function openDeleteLayerModal(layerId) {
         const layer = layers.find(l => l.id === layerId);
         if (!layer) return;
-        if (layers.length <= 1) {
-          status.textContent = 'Cannot delete the last remaining layer';
-          return;
-        }
+        if (layers.length <= 1) { status.textContent = 'Cannot delete the last remaining layer'; return; }
         pendingDeleteLayerId = layerId;
         deleteLayerMsg.textContent = `Are you sure you want to delete "${layer.name}"?`;
         deleteLayerModal.classList.add('open');
       }
-
-      function closeDeleteLayerModal() {
-        deleteLayerModal.classList.remove('open');
-        pendingDeleteLayerId = null;
-      }
+      function closeDeleteLayerModal() { deleteLayerModal.classList.remove('open'); pendingDeleteLayerId = null; }
 
       ctxMoveUpBtn.onclick = () => {
         const idx = layers.findIndex(l => l.id === contextTargetLayerId);
-        if (idx >= 0 && idx < layers.length - 1) {
-          const tmp = layers[idx];
-          layers[idx] = layers[idx + 1];
-          layers[idx + 1] = tmp;
-          renderLayers();
-          composite();
-          status.textContent = `Moved "${tmp.name}" up`;
-        }
+        if (idx >= 0 && idx < layers.length - 1) { const tmp = layers[idx]; layers[idx] = layers[idx + 1]; layers[idx + 1] = tmp; renderLayers(); composite(); }
         closeLayerContextMenu();
       };
-
       ctxMoveDownBtn.onclick = () => {
         const idx = layers.findIndex(l => l.id === contextTargetLayerId);
-        if (idx > 0) {
-          const tmp = layers[idx];
-          layers[idx] = layers[idx - 1];
-          layers[idx - 1] = tmp;
-          renderLayers();
-          composite();
-          status.textContent = `Moved "${tmp.name}" down`;
-        }
+        if (idx > 0) { const tmp = layers[idx]; layers[idx] = layers[idx - 1]; layers[idx - 1] = tmp; renderLayers(); composite(); }
         closeLayerContextMenu();
       };
-
       ctxMergeDownBtn.onclick = () => {
         const idx = layers.findIndex(l => l.id === contextTargetLayerId);
         if (idx > 0) {
-          const upper = layers[idx];
-          const lower = layers[idx - 1];
+          const upper = layers[idx], lower = layers[idx - 1];
           pushUndoState(lower);
-          const lctx = lower.canvas.getContext('2d');
-          lctx.save();
-          lctx.globalAlpha = upper.opacity ?? 1;
+          const lctx = lower.canvas.getContext('2d'); lctx.save(); lctx.globalAlpha = upper.opacity ?? 1;
           lctx.globalCompositeOperation = upper.blendMode === 'multiply' ? 'multiply' : 'source-over';
-          lctx.drawImage(upper.canvas, 0, 0);
-          lctx.restore();
-          layers.splice(idx, 1);
-          activeLayerId = lower.id;
-          renderLayers();
-          composite();
-          status.textContent = `Merged "${upper.name}" into "${lower.name}"`;
+          lctx.drawImage(upper.canvas, 0, 0); lctx.restore();
+          layers.splice(idx, 1); activeLayerId = lower.id; renderLayers(); composite(); syncLayerToCollab(lower);
         }
         closeLayerContextMenu();
       };
-
-      ctxDeleteLayerBtn.onclick = () => {
-        const id = contextTargetLayerId;
-        closeLayerContextMenu();
-        if (id !== null) openDeleteLayerModal(id);
-      };
-
+      ctxDeleteLayerBtn.onclick = () => { const id = contextTargetLayerId; closeLayerContextMenu(); if (id !== null) openDeleteLayerModal(id); };
       deleteLayerCancelBtn.onclick = closeDeleteLayerModal;
       deleteLayerConfirmBtn.onclick = () => {
         if (pendingDeleteLayerId !== null && layers.length > 1) {
-          const target = layers.find(l => l.id === pendingDeleteLayerId);
           layers = layers.filter(l => l.id !== pendingDeleteLayerId);
-          if (activeLayerId === pendingDeleteLayerId) {
-            activeLayerId = layers[layers.length - 1].id;
-          }
-          renderLayers();
-          composite();
-          if (target) status.textContent = `Deleted "${target.name}"`;
+          if (activeLayerId === pendingDeleteLayerId) activeLayerId = layers[layers.length - 1].id;
+          renderLayers(); composite(); updateLayerCapBadge();
         }
         closeDeleteLayerModal();
       };
-
-      document.addEventListener('click', e => {
-        if (layerContextMenu.classList.contains('open') && !layerContextMenu.contains(e.target)) {
-          closeLayerContextMenu();
-        }
-      });
+      document.addEventListener('click', e => { if (layerContextMenu.classList.contains('open') && !layerContextMenu.contains(e.target)) closeLayerContextMenu(); });
 
       function renderLayers() {
         layerList.innerHTML = '';
@@ -2455,792 +2775,347 @@
           const visBtn = document.createElement('button');
           visBtn.className = 'vis';
           visBtn.textContent = l.visible ? 'ON' : 'OFF';
-          visBtn.onclick = e => {
-            e.stopPropagation();
-            l.visible = !l.visible;
-            renderLayers();
-            composite();
-          };
+          visBtn.onclick = e => { e.stopPropagation(); l.visible = !l.visible; renderLayers(); composite(); syncLayerToCollab(l); };
 
-          const nameSpan = document.createElement('span');
-          nameSpan.className = 'name';
-          nameSpan.textContent = l.name;
+          const nameInput = document.createElement('input');
+          nameInput.type = 'text'; nameInput.className = 'name-input'; nameInput.value = l.name;
+          nameInput.onclick = e => e.stopPropagation();
+          nameInput.onmousedown = e => e.stopPropagation();
+          nameInput.onpointerdown = e => e.stopPropagation();
+          nameInput.onchange = () => { l.name = nameInput.value.trim() || l.name; nameInput.value = l.name; syncLayerToCollab(l); };
+          nameInput.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); nameInput.blur(); } else if (e.key === 'Escape') { e.preventDefault(); nameInput.value = l.name; nameInput.blur(); } };
 
           const blendSel = document.createElement('select');
           blendSel.innerHTML = '<option value="normal">Normal</option><option value="multiply">Multiply</option>';
           blendSel.value = l.blendMode;
           blendSel.onclick = e => e.stopPropagation();
-          blendSel.onchange = e => { l.blendMode = e.target.value; composite(); };
+          blendSel.onchange = e => { l.blendMode = e.target.value; composite(); syncLayerToCollab(l); };
 
-          item.append(visBtn, nameSpan, blendSel);
+          item.append(visBtn, nameInput, blendSel);
           layerList.appendChild(item);
         }
+        updateLayerCapBadge();
       }
 
-      // Smudge helpers
       function getSmudgeSourceCanvas(layer) {
         if (!smudgeSampleAll.checked) return layer.canvas;
-        const c = document.createElement('canvas');
-        c.width = canvasWidth;
-        c.height = canvasHeight;
-        const cctx = c.getContext('2d');
-        cctx.fillStyle = '#ffffff';
-        cctx.fillRect(0, 0, canvasWidth, canvasHeight);
-        for (const l of layers) {
-          if (!l.visible) continue;
-          cctx.save();
-          cctx.globalAlpha = l.opacity ?? 1;
-          cctx.globalCompositeOperation = l.blendMode === 'multiply' ? 'multiply' : 'source-over';
-          cctx.drawImage(l.canvas, 0, 0);
-          cctx.restore();
-        }
+        const c = document.createElement('canvas'); c.width = canvasWidth; c.height = canvasHeight; const cctx = c.getContext('2d');
+        cctx.fillStyle = '#ffffff'; cctx.fillRect(0, 0, canvasWidth, canvasHeight);
+        for (const l of layers) { if (!l.visible) continue; cctx.save(); cctx.globalAlpha = l.opacity ?? 1; cctx.globalCompositeOperation = l.blendMode === 'multiply' ? 'multiply' : 'source-over'; cctx.drawImage(l.canvas, 0, 0); cctx.restore(); }
         return c;
       }
 
       function smudgeSegment(layer, p1, p2, altKey) {
         const lctx = layer.canvas.getContext('2d');
-        const baseSize = Number(sizeRange.value);
-        const radius = Math.max(1, baseSize / 2);
-        const diam = Math.ceil(radius * 2);
-        const roundness = Math.max(0.05, Number(tipRoundnessRange.value) / 100);
-        const tiltRad = (Number(tipAngleRange.value) * Math.PI) / 180;
-        const spacingNorm = Math.max(0.01, Number(tipSpacingRange.value) / 100);
-        const strengthNorm = Number(smudgeStrengthRange.value) / 100;
-        const opacityNorm = Number(opacityRange.value) / 100;
+        const baseSize = Number(sizeRange.value), radius = Math.max(1, baseSize / 2), diam = Math.ceil(radius * 2);
+        const roundness = Math.max(0.05, Number(tipRoundnessRange.value) / 100), tiltRad = (Number(tipAngleRange.value) * Math.PI) / 180;
+        const spacingNorm = Math.max(0.01, Number(tipSpacingRange.value) / 100), strengthNorm = Number(smudgeStrengthRange.value) / 100, opacityNorm = Number(opacityRange.value) / 100;
         const src = getSmudgeSourceCanvas(layer);
-
         if (!smudgeBuffer || smudgeBuffer.width !== diam || smudgeBuffer.height !== diam) {
-          smudgeBuffer = document.createElement('canvas');
-          smudgeBuffer.width = diam;
-          smudgeBuffer.height = diam;
+          smudgeBuffer = document.createElement('canvas'); smudgeBuffer.width = diam; smudgeBuffer.height = diam;
           smudgeBuffer.getContext('2d').drawImage(src, p1.x - radius, p1.y - radius, diam, diam, 0, 0, diam, diam);
         }
-
-        const stamp = document.createElement('canvas');
-        stamp.width = diam;
-        stamp.height = diam;
-        const sctx = stamp.getContext('2d');
-        const bctx = smudgeBuffer.getContext('2d');
-        const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
-        const stepSize = Math.max(0.35, baseSize * spacingNorm);
-        const steps = Math.max(1, Math.ceil(dist / stepSize));
-        const pickupRate = Math.max(0, 1 - Math.pow(strengthNorm, 0.35));
-        const depositAlpha = Math.max(0.05, Math.min(1, strengthNorm * opacityNorm));
-
-        lctx.save();
-        applySelectionClip(lctx);
-
+        const stamp = document.createElement('canvas'); stamp.width = diam; stamp.height = diam; const sctx = stamp.getContext('2d'); const bctx = smudgeBuffer.getContext('2d');
+        const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y), stepSize = Math.max(0.35, baseSize * spacingNorm), steps = Math.max(1, Math.ceil(dist / stepSize));
+        const pickupRate = Math.max(0, 1 - Math.pow(strengthNorm, 0.35)), depositAlpha = Math.max(0.05, Math.min(1, strengthNorm * opacityNorm));
+        lctx.save(); applySelectionClip(lctx);
         for (let i = 1; i <= steps; i++) {
-          const t = i / steps;
-          const dx = p1.x + (p2.x - p1.x) * t;
-          const dy = p1.y + (p2.y - p1.y) * t;
-
-          sctx.clearRect(0, 0, diam, diam);
-          sctx.save();
-          sctx.translate(radius, radius);
-          sctx.rotate(tiltRad);
-          sctx.beginPath();
-          sctx.ellipse(0, 0, radius, Math.max(0.5, radius * roundness), 0, 0, Math.PI * 2);
-          sctx.rotate(-tiltRad);
-          sctx.translate(-radius, -radius);
-          sctx.clip();
-          sctx.drawImage(smudgeBuffer, 0, 0);
-          sctx.restore();
-
-          lctx.globalAlpha = depositAlpha;
-          lctx.drawImage(stamp, dx - radius, dy - radius);
-
-          if (pickupRate > 0.005) {
-            bctx.save();
-            bctx.globalAlpha = pickupRate;
-            bctx.drawImage(src, dx - radius, dy - radius, diam, diam, 0, 0, diam, diam);
-            bctx.restore();
-          }
-
-          if (altKey) {
-            lctx.globalAlpha = Math.max(0.02, Math.min(0.6, depositAlpha * 0.35));
-            lctx.fillStyle = colorPicker.value;
-            lctx.save();
-            lctx.translate(dx, dy);
-            lctx.rotate(tiltRad);
-            lctx.beginPath();
-            lctx.ellipse(0, 0, radius, Math.max(0.5, radius * roundness), 0, 0, Math.PI * 2);
-            lctx.fill();
-            lctx.restore();
-          }
+          const t = i / steps, dx = p1.x + (p2.x - p1.x) * t, dy = p1.y + (p2.y - p1.y) * t;
+          sctx.clearRect(0, 0, diam, diam); sctx.save(); sctx.translate(radius, radius); sctx.rotate(tiltRad); sctx.beginPath(); sctx.ellipse(0, 0, radius, Math.max(0.5, radius * roundness), 0, 0, Math.PI * 2); sctx.rotate(-tiltRad); sctx.translate(-radius, -radius); sctx.clip(); sctx.drawImage(smudgeBuffer, 0, 0); sctx.restore();
+          lctx.globalAlpha = depositAlpha; lctx.drawImage(stamp, dx - radius, dy - radius);
+          if (pickupRate > 0.005) { bctx.save(); bctx.globalAlpha = pickupRate; bctx.drawImage(src, dx - radius, dy - radius, diam, diam, 0, 0, diam, diam); bctx.restore(); }
+          if (altKey) { lctx.globalAlpha = Math.max(0.02, Math.min(0.6, depositAlpha * 0.35)); lctx.fillStyle = colorPicker.value; lctx.save(); lctx.translate(dx, dy); lctx.rotate(tiltRad); lctx.beginPath(); lctx.ellipse(0, 0, radius, Math.max(0.5, radius * roundness), 0, 0, Math.PI * 2); lctx.fill(); lctx.restore(); }
         }
         lctx.restore();
       }
 
       function strokeSegment(layer, p1, p2, altKey = false) {
-        if (tool === 'smudge') {
-          smudgeSegment(layer, p1, p2, altKey);
-          return;
-        }
-        const targetCanvas = strokeBufferCanvas || layer.canvas;
-        const tctx = targetCanvas.getContext('2d');
-        const baseSize = Number(sizeRange.value);
-        const minPct = Number(minSizeRange.value) / 100;
-        const pExp = Number(pressureRange.value);
-        const startP = Math.max(0.01, Math.min(1, p1.pressure ?? 0.7));
-        const endP = Math.max(0.01, Math.min(1, p2.pressure ?? 0.7));
-        const roundness = Math.max(0.05, Number(tipRoundnessRange.value) / 100);
-        const tiltRad = (Number(tipAngleRange.value) * Math.PI) / 180;
-        const spacingNorm = Math.max(0.01, Number(tipSpacingRange.value) / 100);
-        const hardness = Number(hardnessRange.value) / 100;
+        if (tool === 'smudge') { smudgeSegment(layer, p1, p2, altKey); return; }
+        const targetCanvas = strokeBufferCanvas || layer.canvas, tctx = targetCanvas.getContext('2d');
+        const baseSize = Number(sizeRange.value), minPct = Number(minSizeRange.value) / 100, pExp = Number(pressureRange.value);
+        const startP = Math.max(0.01, Math.min(1, p1.pressure ?? 0.7)), endP = Math.max(0.01, Math.min(1, p2.pressure ?? 0.7));
+        const roundness = Math.max(0.05, Number(tipRoundnessRange.value) / 100), tiltRad = (Number(tipAngleRange.value) * Math.PI) / 180;
+        const spacingNorm = Math.max(0.01, Number(tipSpacingRange.value) / 100), hardness = Number(hardnessRange.value) / 100;
         const isErase = tool === 'eraser' || tool === 'pencilEraser';
-
-        const sizeAtPressure = pr => {
-          const curved = Math.pow(Math.max(0, Math.min(1, pr)), pExp);
-          return Math.max(0.35, baseSize * (minPct + (1 - minPct) * curved));
-        };
-
+        const sizeAtPressure = pr => Math.max(0.35, baseSize * (minPct + (1 - minPct) * Math.pow(Math.max(0, Math.min(1, pr)), pExp)));
         const avgSize = (sizeAtPressure(startP) + sizeAtPressure(endP)) / 2;
-        const effectiveSpacing = (tool === 'pen' && hardness < 0.99)
-          ? Math.min(spacingNorm, 0.08)
-          : spacingNorm;
-        const stepSize = Math.max(0.5, avgSize * effectiveSpacing);
-        const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
-
+        const effectiveSpacing = (tool === 'pen' && hardness < 0.99) ? Math.min(spacingNorm, 0.08) : spacingNorm;
+        const stepSize = Math.max(0.5, avgSize * effectiveSpacing), dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
         tctx.save();
-        if (!strokeBufferCanvas) {
-          applySelectionClip(tctx);
-          tctx.globalCompositeOperation = isErase ? 'destination-out' : 'source-over';
-          tctx.globalAlpha = Number(opacityRange.value) / 100;
-        }
+        if (!strokeBufferCanvas) { applySelectionClip(tctx); tctx.globalCompositeOperation = isErase ? 'destination-out' : 'source-over'; tctx.globalAlpha = Number(opacityRange.value) / 100; }
         const paintStyle = isErase ? '#000000' : getActivePaintStyle(tctx);
-
         const drawDab = (dx, dy, pr) => {
           const r = Math.max(0.25, sizeAtPressure(pr) / 2);
-          tctx.save();
-          tctx.translate(dx, dy);
-          tctx.rotate(tiltRad);
-          tctx.scale(1, roundness);
+          tctx.save(); tctx.translate(dx, dy); tctx.rotate(tiltRad); tctx.scale(1, roundness);
           if (tool === 'pen' && !isErase && hardness < 0.99) {
-            const innerR = Math.max(0, r * hardness * 0.9);
-            const grad = tctx.createRadialGradient(0, 0, innerR, 0, 0, r);
-            const hex = colorPicker.value;
-            const cr = parseInt(hex.slice(1, 3), 16) || 0;
-            const cg = parseInt(hex.slice(3, 5), 16) || 0;
-            const cb = parseInt(hex.slice(5, 7), 16) || 0;
-            grad.addColorStop(0, `rgba(${cr},${cg},${cb},1)`);
-            grad.addColorStop(1, `rgba(${cr},${cg},${cb},0)`);
-            tctx.fillStyle = grad;
-          } else {
-            tctx.fillStyle = paintStyle;
-          }
-          tctx.beginPath();
-          tctx.arc(0, 0, r, 0, Math.PI * 2);
-          tctx.fill();
-          tctx.restore();
+            const innerR = Math.max(0, r * hardness * 0.9), grad = tctx.createRadialGradient(0, 0, innerR, 0, 0, r), hex = colorPicker.value;
+            const cr = parseInt(hex.slice(1, 3), 16) || 0, cg = parseInt(hex.slice(3, 5), 16) || 0, cb = parseInt(hex.slice(5, 7), 16) || 0;
+            grad.addColorStop(0, `rgba(${cr},${cg},${cb},1)`); grad.addColorStop(1, `rgba(${cr},${cg},${cb},0)`); tctx.fillStyle = grad;
+          } else tctx.fillStyle = paintStyle;
+          tctx.beginPath(); tctx.arc(0, 0, r, 0, Math.PI * 2); tctx.fill(); tctx.restore();
         };
-
-        if (dist === 0) {
-          drawDab(p1.x, p1.y, startP);
-        } else {
-          let d = strokeDistRemainder;
-          while (d <= dist) {
-            const t = d / dist;
-            drawDab(p1.x + (p2.x - p1.x) * t, p1.y + (p2.y - p1.y) * t, startP + (endP - startP) * t);
-            d += stepSize;
-          }
-          strokeDistRemainder = d - dist;
-        }
+        if (dist === 0) drawDab(p1.x, p1.y, startP);
+        else { let d = strokeDistRemainder; while (d <= dist) { const t = d / dist; drawDab(p1.x + (p2.x - p1.x) * t, p1.y + (p2.y - p1.y) * t, startP + (endP - startP) * t); d += stepSize; } strokeDistRemainder = d - dist; }
         tctx.restore();
       }
 
       function generateFocalSpeedLines(layer, focal) {
-        if (!layer || !focal) return;
-        pushUndoState(layer);
-        const lctx = layer.canvas.getContext('2d');
-        const freq = Number(speedFreqRange.value);
-        const innerGap = Number(speedSpacingRange.value);
-        const maxDist = Math.hypot(canvasWidth, canvasHeight) * 1.1;
-        lctx.save();
-        applySelectionClip(lctx);
-        lctx.globalAlpha = Number(opacityRange.value) / 100;
-        lctx.fillStyle = getActivePaintStyle(lctx);
+        if (!layer || !focal) return; pushUndoState(layer);
+        const lctx = layer.canvas.getContext('2d'), freq = Number(speedFreqRange.value), innerGap = Number(speedSpacingRange.value), maxDist = Math.hypot(canvasWidth, canvasHeight) * 1.1;
+        lctx.save(); applySelectionClip(lctx); lctx.globalAlpha = Number(opacityRange.value) / 100; lctx.fillStyle = getActivePaintStyle(lctx);
         for (let i = 0; i < freq; i++) {
           const baseAngle = (i / freq) * Math.PI * 2 + (Math.random() - 0.5) * (Math.PI * 2 / freq) * 0.65;
-          const rStart = innerGap + (Math.random() - 0.5) * innerGap * 0.45;
-          const halfThick = Math.max(0.8, (Math.random() * 2.8 + 0.6) * (Number(sizeRange.value) / 7));
-          const sx = focal.x + Math.cos(baseAngle) * rStart;
-          const sy = focal.y + Math.sin(baseAngle) * rStart;
-          const ex = focal.x + Math.cos(baseAngle) * maxDist;
-          const ey = focal.y + Math.sin(baseAngle) * maxDist;
-          const px = -Math.sin(baseAngle) * halfThick;
-          const py = Math.cos(baseAngle) * halfThick;
-          lctx.beginPath();
-          lctx.moveTo(sx, sy);
-          lctx.lineTo(ex + px, ey + py);
-          lctx.lineTo(ex - px, ey - py);
-          lctx.closePath();
-          lctx.fill();
+          const rStart = innerGap + (Math.random() - 0.5) * innerGap * 0.45, halfThick = Math.max(0.8, (Math.random() * 2.8 + 0.6) * (Number(sizeRange.value) / 7));
+          const sx = focal.x + Math.cos(baseAngle) * rStart, sy = focal.y + Math.sin(baseAngle) * rStart;
+          const ex = focal.x + Math.cos(baseAngle) * maxDist, ey = focal.y + Math.sin(baseAngle) * maxDist;
+          const px = -Math.sin(baseAngle) * halfThick, py = Math.cos(baseAngle) * halfThick;
+          lctx.beginPath(); lctx.moveTo(sx, sy); lctx.lineTo(ex + px, ey + py); lctx.lineTo(ex - px, ey - py); lctx.closePath(); lctx.fill();
         }
-        lctx.restore();
-        composite();
-        status.textContent = `Generated ${freq} focal speed lines`;
+        lctx.restore(); composite(); syncLayerToCollab(layer);
       }
 
       function generateCurvedSpeedLines(layer, focal, p0, cp, p1) {
-        if (!layer || !focal || !p0 || !cp || !p1) return;
-        pushUndoState(layer);
-        const lctx = layer.canvas.getContext('2d');
-        const freq = Number(speedFreqRange.value);
-        const innerGap = Number(speedSpacingRange.value);
-        lctx.save();
-        applySelectionClip(lctx);
-        lctx.globalAlpha = Number(opacityRange.value) / 100;
-        lctx.fillStyle = getActivePaintStyle(lctx);
+        if (!layer || !focal || !p0 || !cp || !p1) return; pushUndoState(layer);
+        const lctx = layer.canvas.getContext('2d'), freq = Number(speedFreqRange.value), innerGap = Number(speedSpacingRange.value);
+        lctx.save(); applySelectionClip(lctx); lctx.globalAlpha = Number(opacityRange.value) / 100; lctx.fillStyle = getActivePaintStyle(lctx);
         for (let i = 0; i < freq; i++) {
           const t = freq === 1 ? 0.5 : i / (freq - 1);
-          const bx = (1 - t) * (1 - t) * p0.x + 2 * (1 - t) * t * cp.x + t * t * p1.x;
-          const by = (1 - t) * (1 - t) * p0.y + 2 * (1 - t) * t * cp.y + t * t * p1.y;
-          const dx = bx - focal.x;
-          const dy = by - focal.y;
-          const dist = Math.hypot(dx, dy);
-          if (dist < 1) continue;
-          const ux = dx / dist;
-          const uy = dy / dist;
-          const rStart = Math.max(innerGap * 0.25, Math.min(dist * 0.9, innerGap + (Math.random() - 0.5) * innerGap * 0.3));
-          const sx = focal.x + ux * rStart;
-          const sy = focal.y + uy * rStart;
-          const halfThick = Math.max(0.8, (Math.random() * 2.5 + 0.6) * (Number(sizeRange.value) / 7));
-          const px = -uy * halfThick;
-          const py = ux * halfThick;
-          lctx.beginPath();
-          lctx.moveTo(sx, sy);
-          lctx.lineTo(bx + px, by + py);
-          lctx.lineTo(bx - px, by - py);
-          lctx.closePath();
-          lctx.fill();
+          const bx = (1 - t) * (1 - t) * p0.x + 2 * (1 - t) * t * cp.x + t * t * p1.x, by = (1 - t) * (1 - t) * p0.y + 2 * (1 - t) * t * cp.y + t * t * p1.y;
+          const dx = bx - focal.x, dy = by - focal.y, dist = Math.hypot(dx, dy); if (dist < 1) continue;
+          const ux = dx / dist, uy = dy / dist, rStart = Math.max(innerGap * 0.25, Math.min(dist * 0.9, innerGap + (Math.random() - 0.5) * innerGap * 0.3));
+          const sx = focal.x + ux * rStart, sy = focal.y + uy * rStart, halfThick = Math.max(0.8, (Math.random() * 2.5 + 0.6) * (Number(sizeRange.value) / 7));
+          const px = -uy * halfThick, py = ux * halfThick;
+          lctx.beginPath(); lctx.moveTo(sx, sy); lctx.lineTo(bx + px, by + py); lctx.lineTo(bx - px, by - py); lctx.closePath(); lctx.fill();
         }
-        lctx.restore();
-        composite();
-        status.textContent = `Generated ${freq} curved speed lines`;
+        lctx.restore(); composite(); syncLayerToCollab(layer);
       }
 
       // Pointer Events
       canvas.addEventListener('pointerdown', e => {
         if (!canvasOpen || spaceHeld || panning || e.button !== 0) return;
-        lastRawPt = null;
-        const p = pointFromEvent(e);
-
-        // Shift+T transform handle hit-testing
+        lastRawPt = null; const p = pointFromEvent(e);
         if (transforming && tfState) {
-          const handles = getTransformHandles();
-          for (const hd of handles) {
+          for (const hd of getTransformHandles()) {
             if (Math.hypot(p.x - hd.x, p.y - hd.y) <= 12) {
-              tfState.mode = hd.id;
-              tfState.startPt = p;
-              tfState.orig = { cx: tfState.cx, cy: tfState.cy, w: tfState.w, h: tfState.h, angle: tfState.angle };
-              activePointerId = e.pointerId;
-              canvas.setPointerCapture(e.pointerId);
-              return;
+              tfState.mode = hd.id; tfState.startPt = p; tfState.orig = { cx: tfState.cx, cy: tfState.cy, w: tfState.w, h: tfState.h, angle: tfState.angle };
+              activePointerId = e.pointerId; canvas.setPointerCapture(e.pointerId); return;
             }
           }
-          tfState.mode = 'move';
-          tfState.startPt = p;
-          tfState.orig = { cx: tfState.cx, cy: tfState.cy, w: tfState.w, h: tfState.h, angle: tfState.angle };
-          activePointerId = e.pointerId;
-          canvas.setPointerCapture(e.pointerId);
-          return;
+          tfState.mode = 'move'; tfState.startPt = p; tfState.orig = { cx: tfState.cx, cy: tfState.cy, w: tfState.w, h: tfState.h, angle: tfState.angle };
+          activePointerId = e.pointerId; canvas.setPointerCapture(e.pointerId); return;
         }
-
-        // Eyedropper tool or Shift-click to pick color
-        if (tool === 'eyedropper' || (e.shiftKey && tool !== 'rectSelect' && tool !== 'lassoSelect')) {
-          pickingColor = true;
-          activePointerId = e.pointerId;
-          canvas.setPointerCapture(e.pointerId);
-          pickColorAt(p);
-          return;
-        }
-
+        if (tool === 'eyedropper' || (e.shiftKey && tool !== 'rectSelect' && tool !== 'lassoSelect')) { pickingColor = true; activePointerId = e.pointerId; canvas.setPointerCapture(e.pointerId); pickColorAt(p); return; }
         if (tool === 'geoLasso') { geoPoints.push(p); geoHoverPoint = p; composite(); return; }
         if (tool === 'geoSelect') { geoSelectPoints.push(p); geoSelectHoverPoint = p; composite(); return; }
-
-        if (tool === 'lettering') {
-          stampLetteringGuide(getActiveLayer(), p);
-          return;
-        }
+        if (tool === 'lettering') { stampLetteringGuide(getActiveLayer(), p); return; }
         if (tool === 'zoomIn') { stepZoom(1); return; }
         if (tool === 'zoomOut') { stepZoom(-1); return; }
         if (tool === 'speedLine') {
-          if (!speedCurved.checked) {
-            speedFocal = p;
-            generateFocalSpeedLines(getActiveLayer(), p);
-          } else {
-            if (!speedFocal) {
-              speedFocal = p;
-              speedCurvePts = [];
-              status.textContent = 'Speed Lines (Curved): click curve start point';
-            } else if (speedCurvePts.length === 0) {
-              speedCurvePts.push(p);
-              status.textContent = 'Speed Lines (Curved): click curve end point';
-            } else if (speedCurvePts.length === 1) {
-              const p0 = speedCurvePts[0];
-              const mid = { x: (p0.x + p.x) / 2, y: (p0.y + p.y) / 2 };
-              speedCurvePts = [p0, mid, p];
-              status.textContent = 'Speed Lines (Curved): drag red handle to bend, press Enter or double-click to render';
-            } else if (speedCurvePts.length === 3) {
-              const ctrl = speedCurvePts[1];
-              if (Math.hypot(p.x - ctrl.x, p.y - ctrl.y) <= 18) {
-                draggingSpeedCtrl = true;
-                activePointerId = e.pointerId;
-                canvas.setPointerCapture(e.pointerId);
-              }
-            }
+          if (!speedCurved.checked) { speedFocal = p; generateFocalSpeedLines(getActiveLayer(), p); }
+          else {
+            if (!speedFocal) { speedFocal = p; speedCurvePts = []; }
+            else if (speedCurvePts.length === 0) speedCurvePts.push(p);
+            else if (speedCurvePts.length === 1) { const p0 = speedCurvePts[0]; speedCurvePts = [p0, { x: (p0.x + p.x) / 2, y: (p0.y + p.y) / 2 }, p]; }
+            else if (speedCurvePts.length === 3 && Math.hypot(p.x - speedCurvePts[1].x, p.y - speedCurvePts[1].y) <= 18) { draggingSpeedCtrl = true; activePointerId = e.pointerId; canvas.setPointerCapture(e.pointerId); }
             composite();
           }
           return;
         }
-
-        const layer = getActiveLayer();
-        if (!layer) return;
-
-        // Move tool: drag selected pixels (floating) or active layer
+        const layer = getActiveLayer(); if (!layer) return;
         if (tool === 'move') {
-          moving = true;
-          activePointerId = e.pointerId;
-          canvas.setPointerCapture(e.pointerId);
-          pushUndoState(layer);
+          moving = true; activePointerId = e.pointerId; canvas.setPointerCapture(e.pointerId); pushUndoState(layer);
           if (selection && selection.mask) {
-            moveFloatingCanvas = document.createElement('canvas');
-            moveFloatingCanvas.width = canvasWidth;
-            moveFloatingCanvas.height = canvasHeight;
-            const fctx = moveFloatingCanvas.getContext('2d');
-            fctx.drawImage(layer.canvas, 0, 0);
-            fctx.globalCompositeOperation = 'destination-in';
-            fctx.drawImage(selection.mask, 0, 0);
-
-            moveBaseCanvas = cloneCanvas(layer.canvas);
-            const bctx = moveBaseCanvas.getContext('2d');
-            bctx.save();
-            bctx.globalCompositeOperation = 'destination-out';
-            bctx.drawImage(selection.mask, 0, 0);
-            bctx.restore();
-            moveLayerSnapshot = null;
-            moveStart = { x: p.x, y: p.y, dx: 0, dy: 0, lastDx: 0, lastDy: 0 };
-          } else {
-            moveFloatingCanvas = null;
-            moveBaseCanvas = null;
-            moveLayerSnapshot = cloneCanvas(layer.canvas);
-            moveStart = { x: p.x, y: p.y, dx: 0, dy: 0, lastDx: 0, lastDy: 0 };
-          }
-          canvas.style.cursor = 'grabbing';
-          return;
+            moveFloatingCanvas = document.createElement('canvas'); moveFloatingCanvas.width = canvasWidth; moveFloatingCanvas.height = canvasHeight;
+            const fctx = moveFloatingCanvas.getContext('2d'); fctx.drawImage(layer.canvas, 0, 0); fctx.globalCompositeOperation = 'destination-in'; fctx.drawImage(selection.mask, 0, 0);
+            moveBaseCanvas = cloneCanvas(layer.canvas); const bctx = moveBaseCanvas.getContext('2d'); bctx.save(); bctx.globalCompositeOperation = 'destination-out'; bctx.drawImage(selection.mask, 0, 0); bctx.restore();
+            moveLayerSnapshot = null; moveStart = { x: p.x, y: p.y, dx: 0, dy: 0 };
+          } else { moveFloatingCanvas = null; moveBaseCanvas = null; moveLayerSnapshot = cloneCanvas(layer.canvas); moveStart = { x: p.x, y: p.y, dx: 0, dy: 0 }; }
+          canvas.style.cursor = 'grabbing'; return;
         }
-
         drawing = true; activePointerId = e.pointerId; canvas.setPointerCapture(e.pointerId);
-
         if (tool === 'line' || tool === 'lineEraser') { lineStart = p; lineEnd = p; composite(); return; }
         if (tool === 'rectSelect') { selectionOp = (!selection) ? 'replace' : (e.shiftKey && e.altKey) ? 'intersect' : e.altKey ? 'subtract' : e.shiftKey ? 'add' : 'replace'; rectStart = p; rectEnd = p; composite(); return; }
-        if (tool === 'lassoFill' || tool === 'lassoSelect') {
-          if (tool === 'lassoSelect') selectionOp = (!selection) ? 'replace' : (e.shiftKey && e.altKey) ? 'intersect' : e.altKey ? 'subtract' : e.shiftKey ? 'add' : 'replace';
-          lassoPoints = [p]; composite(); return;
-        }
-        if (tool === 'outline') {
-          pushUndoState(layer);
-          outlineStrokeCanvas = document.createElement('canvas');
-          outlineStrokeCanvas.width = canvasWidth;
-          outlineStrokeCanvas.height = canvasHeight;
-          lastPoint = p; smoothPoint = p;
-          outlinePoints = [p];
-          redrawOutlineStroke();
-          composite();
-          return;
-        }
-
-        pushUndoState(layer);
-        lastPoint = p; smoothPoint = p; smudgeBuffer = null; strokeDistRemainder = 0;
-        smartShapePts = [p]; smartShapeSnapped = false; smartShapeData = null; smartShapeLabel = '';
-        clearSmartShapeTimer();
-        if (tool === 'pen' || tool === 'eraser' || tool === 'pencil' || tool === 'pencilEraser') {
-          strokeBufferCanvas = document.createElement('canvas'); strokeBufferCanvas.width = canvasWidth; strokeBufferCanvas.height = canvasHeight;
-        }
-        strokeSegment(layer, p, p, e.altKey);
-        composite();
+        if (tool === 'lassoFill' || tool === 'lassoSelect') { if (tool === 'lassoSelect') selectionOp = (!selection) ? 'replace' : (e.shiftKey && e.altKey) ? 'intersect' : e.altKey ? 'subtract' : e.shiftKey ? 'add' : 'replace'; lassoPoints = [p]; composite(); return; }
+        if (tool === 'outline') { pushUndoState(layer); outlineStrokeCanvas = document.createElement('canvas'); outlineStrokeCanvas.width = canvasWidth; outlineStrokeCanvas.height = canvasHeight; lastPoint = p; smoothPoint = p; outlinePoints = [p]; redrawOutlineStroke(); composite(); return; }
+        pushUndoState(layer); lastPoint = p; smoothPoint = p; smudgeBuffer = null; strokeDistRemainder = 0;
+        smartShapePts = [p]; smartShapeSnapped = false; smartShapeData = null; smartShapeLabel = ''; clearSmartShapeTimer();
+        if (tool === 'pen' || tool === 'eraser' || tool === 'pencil' || tool === 'pencilEraser') { strokeBufferCanvas = document.createElement('canvas'); strokeBufferCanvas.width = canvasWidth; strokeBufferCanvas.height = canvasHeight; }
+        strokeSegment(layer, p, p, e.altKey); composite();
       });
 
       canvas.addEventListener('pointermove', e => {
         if (!canvasOpen || panning) return;
         const p = pointFromEvent(e);
-
-        // Shift+T transform drag
         if (transforming && tfState && tfState.mode && e.pointerId === activePointerId) {
           const { orig, startPt, mode } = tfState;
-          if (mode === 'move') {
-            tfState.cx = orig.cx + (p.x - startPt.x);
-            tfState.cy = orig.cy + (p.y - startPt.y);
-          } else if (mode === 'rot') {
-            const a0 = Math.atan2(startPt.y - orig.cy, startPt.x - orig.cx);
-            const a1 = Math.atan2(p.y - orig.cy, p.x - orig.cx);
-            tfState.angle = orig.angle + (a1 - a0);
-          } else {
-            const dx = p.x - orig.cx, dy = p.y - orig.cy;
-            const cos = Math.cos(-orig.angle), sin = Math.sin(-orig.angle);
-            const lx = dx * cos - dy * sin;
-            const ly = dx * sin + dy * cos;
-            const isCorner = mode.length === 2;
-            let nw = orig.w, nh = orig.h;
-            if (isCorner) {
-              const sDist = Math.max(10, Math.hypot(orig.w / 2, orig.h / 2));
-              const cDist = Math.max(10, Math.hypot(lx, ly));
-              const scale = cDist / sDist;
-              nw = Math.max(8, orig.w * scale);
-              nh = Math.max(8, orig.h * scale);
-            } else {
-              if (mode === 'e' || mode === 'w') nw = Math.max(8, Math.abs(lx) * 2);
-              if (mode === 'n' || mode === 's') nh = Math.max(8, Math.abs(ly) * 2);
-            }
-            tfState.w = nw;
-            tfState.h = nh;
+          if (mode === 'move') { tfState.cx = orig.cx + (p.x - startPt.x); tfState.cy = orig.cy + (p.y - startPt.y); }
+          else if (mode === 'rot') { tfState.angle = orig.angle + (Math.atan2(p.y - orig.cy, p.x - orig.cx) - Math.atan2(startPt.y - orig.cy, startPt.x - orig.cx)); }
+          else {
+            const dx = p.x - orig.cx, dy = p.y - orig.cy, cos = Math.cos(-orig.angle), sin = Math.sin(-orig.angle);
+            const lx = dx * cos - dy * sin, ly = dx * sin + dy * cos;
+            if (mode.length === 2) { const scale = Math.max(10, Math.hypot(lx, ly)) / Math.max(10, Math.hypot(orig.w / 2, orig.h / 2)); tfState.w = Math.max(8, orig.w * scale); tfState.h = Math.max(8, orig.h * scale); }
+            else { if (mode === 'e' || mode === 'w') tfState.w = Math.max(8, Math.abs(lx) * 2); if (mode === 'n' || mode === 's') tfState.h = Math.max(8, Math.abs(ly) * 2); }
           }
-          composite();
-          return;
+          composite(); return;
         }
-
         if (tool === 'geoLasso' && geoPoints.length > 0) { geoHoverPoint = p; composite(); return; }
         if (tool === 'geoSelect' && geoSelectPoints.length > 0) { geoSelectHoverPoint = p; composite(); return; }
-
-        if (pickingColor && e.pointerId === activePointerId) {
-          pickColorAt(p);
-          return;
-        }
-
+        if (pickingColor && e.pointerId === activePointerId) { pickColorAt(p); return; }
         if (moving && e.pointerId === activePointerId && moveStart) {
           const layer = getActiveLayer();
           if (layer) {
-            const dx = Math.round(p.x - moveStart.x);
-            const dy = Math.round(p.y - moveStart.y);
-            moveStart.dx = dx;
-            moveStart.dy = dy;
-            if (moveFloatingCanvas && moveBaseCanvas && selection) {
-              selection.offsetX = dx;
-              selection.offsetY = dy;
-              selection.previewOffsetX = dx;
-              selection.previewOffsetY = dy;
-              composite();
-            } else if (moveLayerSnapshot) {
-              const lctx = layer.canvas.getContext('2d');
-              lctx.clearRect(0, 0, canvasWidth, canvasHeight);
-              lctx.drawImage(moveLayerSnapshot, dx, dy);
-              composite();
-            }
+            const dx = Math.round(p.x - moveStart.x), dy = Math.round(p.y - moveStart.y);
+            moveStart.dx = dx; moveStart.dy = dy;
+            if (moveFloatingCanvas && moveBaseCanvas && selection) { selection.offsetX = dx; selection.offsetY = dy; selection.previewOffsetX = dx; selection.previewOffsetY = dy; composite(); }
+            else if (moveLayerSnapshot) { const lctx = layer.canvas.getContext('2d'); lctx.clearRect(0, 0, canvasWidth, canvasHeight); lctx.drawImage(moveLayerSnapshot, dx, dy); composite(); }
           }
           return;
         }
-
-        if (tool === 'lettering') {
-          letteringHover = p;
-          composite();
-          return;
-        }
+        if (tool === 'lettering') { letteringHover = p; composite(); return; }
         if (tool === 'speedLine') {
           speedHover = p;
           if (speedCurved.checked) {
-            if (draggingSpeedCtrl && e.pointerId === activePointerId && speedCurvePts.length === 3) {
-              speedCurvePts[1] = p;
-              canvas.style.cursor = 'grabbing';
-            } else if (speedCurvePts.length === 3) {
-              const cp = speedCurvePts[1];
-              canvas.style.cursor = Math.hypot(p.x - cp.x, p.y - cp.y) <= 18 ? 'grab' : 'default';
-            } else {
-              canvas.style.cursor = 'crosshair';
-            }
-          } else {
-            canvas.style.cursor = 'none';
-          }
-          composite();
-          return;
+            if (draggingSpeedCtrl && e.pointerId === activePointerId && speedCurvePts.length === 3) { speedCurvePts[1] = p; canvas.style.cursor = 'grabbing'; }
+            else canvas.style.cursor = (speedCurvePts.length === 3 && Math.hypot(p.x - speedCurvePts[1].x, p.y - speedCurvePts[1].y) <= 18) ? 'grab' : 'crosshair';
+          } else canvas.style.cursor = 'none';
+          composite(); return;
         }
         if (!drawing || e.pointerId !== activePointerId) return;
         const layer = getActiveLayer();
-
         if (tool === 'line' || tool === 'lineEraser') { lineEnd = p; composite(); return; }
         if (tool === 'rectSelect') { rectEnd = p; composite(); return; }
         if (tool === 'lassoFill' || tool === 'lassoSelect') { lassoPoints.push(p); composite(); return; }
         if (tool === 'outline') { outlinePoints.push(p); redrawOutlineStroke(); composite(); return; }
-
         if (smartShapeSnapped && smartShapeData && smartShapeOrigin && strokeBufferCanvas) {
-          const dist = Math.hypot(p.x - smartShapeOrigin.x, p.y - smartShapeOrigin.y);
-          const angle = Math.atan2(p.y - smartShapeOrigin.y, p.x - smartShapeOrigin.x);
-          smartShapeTransform = {
-            scale: Math.max(0.15, dist / smartShapeBaseDist),
-            rot: angle - smartShapeBaseAngle
-          };
-          const bctx = strokeBufferCanvas.getContext('2d');
-          bctx.clearRect(0, 0, canvasWidth, canvasHeight);
-          renderSmartShapeToContext(bctx, smartShapeData, smartShapeTransform);
-          composite();
-          return;
+          smartShapeTransform = { scale: Math.max(0.15, Math.hypot(p.x - smartShapeOrigin.x, p.y - smartShapeOrigin.y) / smartShapeBaseDist), rot: Math.atan2(p.y - smartShapeOrigin.y, p.x - smartShapeOrigin.x) - smartShapeBaseAngle };
+          const bctx = strokeBufferCanvas.getContext('2d'); bctx.clearRect(0, 0, canvasWidth, canvasHeight); renderSmartShapeToContext(bctx, smartShapeData, smartShapeTransform); composite(); return;
         }
-
         const smoothFactor = Math.max(0, Math.min(0.95, Number(smoothRange.value) / 100));
-        const nextPt = {
-          x: smoothPoint.x + (p.x - smoothPoint.x) * (1 - smoothFactor * 0.85),
-          y: smoothPoint.y + (p.y - smoothPoint.y) * (1 - smoothFactor * 0.85),
-          pressure: p.pressure
-        };
+        const nextPt = { x: smoothPoint.x + (p.x - smoothPoint.x) * (1 - smoothFactor * 0.85), y: smoothPoint.y + (p.y - smoothPoint.y) * (1 - smoothFactor * 0.85), pressure: p.pressure };
         if (layer) strokeSegment(layer, smoothPoint, nextPt, e.altKey);
-        smoothPoint = nextPt;
-        lastPoint = p;
-        if (smartShapeToggle.checked && (tool === 'pen' || tool === 'pencil')) {
-          smartShapePts.push(p);
-          scheduleSmartShapeCheck();
-        }
+        smoothPoint = nextPt; lastPoint = p;
+        if (smartShapeToggle.checked && (tool === 'pen' || tool === 'pencil')) { smartShapePts.push(p); scheduleSmartShapeCheck(); }
         composite();
       });
 
       function finishPointer(e) {
-        if (transforming && tfState && tfState.mode && e.pointerId === activePointerId) {
-          tfState.mode = null;
-          activePointerId = null;
-          return;
-        }
-        if (draggingSpeedCtrl && e.pointerId === activePointerId) {
-          draggingSpeedCtrl = false;
-          activePointerId = null;
-          return;
-        }
-        if (pickingColor && e.pointerId === activePointerId) {
-          pickingColor = false;
-          activePointerId = null;
-          return;
-        }
+        if (transforming && tfState && tfState.mode && e.pointerId === activePointerId) { tfState.mode = null; activePointerId = null; return; }
+        if (draggingSpeedCtrl && e.pointerId === activePointerId) { draggingSpeedCtrl = false; activePointerId = null; return; }
+        if (pickingColor && e.pointerId === activePointerId) { pickingColor = false; activePointerId = null; return; }
         if (moving && e.pointerId === activePointerId) {
           const layer = getActiveLayer();
           if (layer && moveFloatingCanvas && moveBaseCanvas && moveStart) {
-            const lctx = layer.canvas.getContext('2d');
-            lctx.clearRect(0, 0, canvasWidth, canvasHeight);
-            lctx.drawImage(moveBaseCanvas, 0, 0);
-            lctx.drawImage(moveFloatingCanvas, moveStart.dx || 0, moveStart.dy || 0);
-            if (selection && selection.mask) {
-              shiftSelectionMaskCommitted(moveStart.dx || 0, moveStart.dy || 0);
-            }
+            const lctx = layer.canvas.getContext('2d'); lctx.clearRect(0, 0, canvasWidth, canvasHeight); lctx.drawImage(moveBaseCanvas, 0, 0); lctx.drawImage(moveFloatingCanvas, moveStart.dx || 0, moveStart.dy || 0);
+            if (selection && selection.mask) shiftSelectionMaskCommitted(moveStart.dx || 0, moveStart.dy || 0);
           }
-          moving = false;
-          activePointerId = null;
-          moveStart = null;
-          moveLayerSnapshot = null;
-          moveBaseCanvas = null;
-          moveFloatingCanvas = null;
-          canvas.style.cursor = '';
-          composite();
-          return;
+          moving = false; activePointerId = null; moveStart = null; moveLayerSnapshot = null; moveBaseCanvas = null; moveFloatingCanvas = null; canvas.style.cursor = '';
+          composite(); if (layer) syncLayerToCollab(layer); return;
         }
         if (!drawing || e.pointerId !== activePointerId) return;
         const layer = getActiveLayer();
+        let didMutate = false;
         if ((tool === 'line' || tool === 'lineEraser') && lineStart && lineEnd && layer) {
-          pushUndoState(layer);
-          const lctx = layer.canvas.getContext('2d');
-          lctx.save(); applySelectionClip(lctx); lctx.lineWidth = Number(sizeRange.value); lctx.lineCap = 'round';
+          pushUndoState(layer); const lctx = layer.canvas.getContext('2d'); lctx.save(); applySelectionClip(lctx); lctx.lineWidth = Number(sizeRange.value); lctx.lineCap = 'round';
           if (tool === 'lineEraser') { lctx.globalCompositeOperation = 'destination-out'; lctx.strokeStyle = '#000000'; }
           else { lctx.globalAlpha = Number(opacityRange.value) / 100; lctx.strokeStyle = getActivePaintStyle(lctx); }
           lctx.beginPath(); lctx.moveTo(lineStart.x, lineStart.y); lctx.lineTo(lineEnd.x, lineEnd.y); lctx.stroke(); lctx.restore();
-          lineStart = null; lineEnd = null;
+          lineStart = null; lineEnd = null; didMutate = true;
         } else if (tool === 'rectSelect' && rectStart && rectEnd) {
           const x = Math.max(0, Math.floor(Math.min(rectStart.x, rectEnd.x))), y = Math.max(0, Math.floor(Math.min(rectStart.y, rectEnd.y)));
           const w = Math.min(canvasWidth - x, Math.ceil(Math.abs(rectEnd.x - rectStart.x))), h = Math.min(canvasHeight - y, Math.ceil(Math.abs(rectEnd.y - rectStart.y)));
           if (w >= 2 && h >= 2) applySelectionOpMask(rasterizeRectOpToMask(x, y, w, h), selectionOp);
           selectionOp = 'replace'; rectStart = null; rectEnd = null;
-        } else if (tool === 'lassoFill' && lassoPoints.length >= 3) {
-          fillLassoPath(smoothFreehandPoints(lassoPoints), false); lassoPoints = [];
-        } else if (tool === 'lassoSelect' && lassoPoints.length >= 3) {
-          commitSelectionPoints(lassoPoints, false, selectionOp); selectionOp = 'replace'; lassoPoints = [];
-        } else if (tool === 'outline' && outlineStrokeCanvas && layer) {
-          applyMaskToBuffer(outlineStrokeCanvas);
-          const lctx = layer.canvas.getContext('2d');
-          lctx.save(); applySelectionClip(lctx);
-          lctx.globalAlpha = Number(opacityRange.value) / 100;
-          lctx.drawImage(outlineStrokeCanvas, 0, 0);
-          lctx.restore();
-          outlineStrokeCanvas = null;
-          outlinePoints = [];
+        } else if (tool === 'lassoFill' && lassoPoints.length >= 3) { fillLassoPath(smoothFreehandPoints(lassoPoints), false); lassoPoints = []; }
+        else if (tool === 'lassoSelect' && lassoPoints.length >= 3) { commitSelectionPoints(lassoPoints, false, selectionOp); selectionOp = 'replace'; lassoPoints = []; }
+        else if (tool === 'outline' && outlineStrokeCanvas && layer) {
+          applyMaskToBuffer(outlineStrokeCanvas); const lctx = layer.canvas.getContext('2d'); lctx.save(); applySelectionClip(lctx); lctx.globalAlpha = Number(opacityRange.value) / 100; lctx.drawImage(outlineStrokeCanvas, 0, 0); lctx.restore();
+          outlineStrokeCanvas = null; outlinePoints = []; didMutate = true;
         } else if (strokeBufferCanvas && layer) {
-          clearSmartShapeTimer();
-          applyMaskToBuffer(strokeBufferCanvas);
-          const lctx = layer.canvas.getContext('2d');
-          lctx.save();
-          applySelectionClip(lctx);
-          lctx.globalAlpha = Number(opacityRange.value) / 100;
-          lctx.globalCompositeOperation = (tool === 'eraser' || tool === 'pencilEraser') ? 'destination-out' : 'source-over';
-          lctx.drawImage(strokeBufferCanvas, 0, 0);
-          lctx.restore();
-          strokeBufferCanvas = null;
-          smartShapePts = [];
-          smartShapeSnapped = false;
-          smartShapeData = null;
-          smartShapeLabel = '';
+          clearSmartShapeTimer(); applyMaskToBuffer(strokeBufferCanvas); const lctx = layer.canvas.getContext('2d'); lctx.save(); applySelectionClip(lctx);
+          lctx.globalAlpha = Number(opacityRange.value) / 100; lctx.globalCompositeOperation = (tool === 'eraser' || tool === 'pencilEraser') ? 'destination-out' : 'source-over';
+          lctx.drawImage(strokeBufferCanvas, 0, 0); lctx.restore(); strokeBufferCanvas = null;
+          smartShapePts = []; smartShapeSnapped = false; smartShapeData = null; smartShapeLabel = ''; didMutate = true;
         }
-        clearSmartShapeTimer();
-        drawing = false;
-        activePointerId = null;
-        lastPoint = null;
-        smoothPoint = null;
-        lastRawPt = null;
-        smudgeBuffer = null;
-        strokeDistRemainder = 0;
+        clearSmartShapeTimer(); drawing = false; activePointerId = null; lastPoint = null; smoothPoint = null; lastRawPt = null; smudgeBuffer = null; strokeDistRemainder = 0;
         composite();
+        if (didMutate && layer) syncLayerToCollab(layer);
       }
       canvas.addEventListener('pointerup', finishPointer);
       canvas.addEventListener('pointercancel', finishPointer);
 
-      // Double-click commits for Curved Speed Lines, Geo Lasso, Geo Select
       canvas.addEventListener('dblclick', () => {
         if (tool === 'speedLine' && speedCurved.checked && speedFocal && speedCurvePts.length === 3) {
           generateCurvedSpeedLines(getActiveLayer(), speedFocal, speedCurvePts[0], speedCurvePts[1], speedCurvePts[2]);
-          speedFocal = null;
-          speedCurvePts = [];
-          draggingSpeedCtrl = false;
-          status.textContent = 'Speed Lines (Curved): rendered — click focal point for next set';
-          composite();
-        } else if (tool === 'geoLasso' && geoPoints.length >= 3) {
-          fillLassoPath(geoPoints, true);
-          geoPoints = []; geoHoverPoint = null; composite();
-        } else if (tool === 'geoSelect' && geoSelectPoints.length >= 3) {
-          commitSelectionPoints([...geoSelectPoints], true, 'replace');
-          geoSelectPoints = []; geoSelectHoverPoint = null; composite();
-        }
+          speedFocal = null; speedCurvePts = []; draggingSpeedCtrl = false; composite();
+        } else if (tool === 'geoLasso' && geoPoints.length >= 3) { fillLassoPath(geoPoints, true); geoPoints = []; geoHoverPoint = null; composite(); }
+        else if (tool === 'geoSelect' && geoSelectPoints.length >= 3) { commitSelectionPoints([...geoSelectPoints], true, 'replace'); geoSelectPoints = []; geoSelectHoverPoint = null; composite(); }
       });
 
-      // Suppress browser context menu on canvas
       canvas.addEventListener('contextmenu', e => { e.preventDefault(); e.stopPropagation(); });
       canvasWrap.addEventListener('contextmenu', e => { e.preventDefault(); e.stopPropagation(); });
+      canvasWrap.addEventListener('wheel', e => { if (!canvasOpen || (tool !== 'zoomIn' && tool !== 'zoomOut')) return; e.preventDefault(); stepZoom(e.deltaY < 0 ? 1 : -1); }, { passive: false });
 
-      canvasWrap.addEventListener('wheel', e => {
-        if (!canvasOpen || (tool !== 'zoomIn' && tool !== 'zoomOut')) return;
-        e.preventDefault();
-        stepZoom(e.deltaY < 0 ? 1 : -1);
-      }, { passive: false });
-
-      // === MODULE: OUTLINE TOOL (Pressure-Sensitive Two-Pass) ===
       function redrawOutlineStroke() {
         if (!outlineStrokeCanvas || !outlinePoints.length) return;
-        const octx = outlineStrokeCanvas.getContext('2d');
-        octx.clearRect(0, 0, canvasWidth, canvasHeight);
-
-        const baseSize = Math.max(0.5, Number(sizeRange.value));
-        const lineW = Math.max(1, Number(outlineWeightRange.value));
-        const minPct = Number(minSizeRange.value) / 100;
-        const pExp = Number(pressureRange.value);
+        const octx = outlineStrokeCanvas.getContext('2d'); octx.clearRect(0, 0, canvasWidth, canvasHeight);
+        const baseSize = Math.max(0.5, Number(sizeRange.value)), lineW = Math.max(1, Number(outlineWeightRange.value)), minPct = Number(minSizeRange.value) / 100, pExp = Number(pressureRange.value);
         const mode = pressureMode ? pressureMode.value : 'stylus';
-
-        const sizeAtPressure = pr => {
-          if (mode === 'fixed') return baseSize;
-          const curved = Math.pow(Math.max(0.01, Math.min(1, pr ?? 0.7)), pExp);
-          return Math.max(0.5, baseSize * (minPct + (1 - minPct) * curved));
-        };
-
+        const sizeAtPressure = pr => mode === 'fixed' ? baseSize : Math.max(0.5, baseSize * (minPct + (1 - minPct) * Math.pow(Math.max(0.01, Math.min(1, pr ?? 0.7)), pExp)));
         const dabs = [];
         const pushInterpolated = (p1, p2) => {
-          const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
-          const avgSize = (sizeAtPressure(p1.pressure) + sizeAtPressure(p2.pressure)) / 2;
-          const step = Math.max(0.75, avgSize * 0.12);
-          const steps = Math.max(1, Math.ceil(dist / step));
-          for (let i = 1; i <= steps; i++) {
-            const t = i / steps;
-            dabs.push({
-              x: p1.x + (p2.x - p1.x) * t,
-              y: p1.y + (p2.y - p1.y) * t,
-              pressure: (p1.pressure ?? 0.7) + ((p2.pressure ?? 0.7) - (p1.pressure ?? 0.7)) * t
-            });
-          }
+          const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y), step = Math.max(0.75, ((sizeAtPressure(p1.pressure) + sizeAtPressure(p2.pressure)) / 2) * 0.12), steps = Math.max(1, Math.ceil(dist / step));
+          for (let i = 1; i <= steps; i++) { const t = i / steps; dabs.push({ x: p1.x + (p2.x - p1.x) * t, y: p1.y + (p2.y - p1.y) * t, pressure: (p1.pressure ?? 0.7) + ((p2.pressure ?? 0.7) - (p1.pressure ?? 0.7)) * t }); }
         };
-
         dabs.push({ x: outlinePoints[0].x, y: outlinePoints[0].y, pressure: outlinePoints[0].pressure ?? 0.7 });
-        for (let i = 1; i < outlinePoints.length; i++) {
-          pushInterpolated(outlinePoints[i - 1], outlinePoints[i]);
-        }
-
-        // Pass 1: Outer border in active color (uniform thickness around pressure-scaled core)
-        octx.save();
-        octx.fillStyle = colorPicker.value;
-        for (const d of dabs) {
-          const outerR = sizeAtPressure(d.pressure) / 2 + lineW;
-          octx.beginPath();
-          octx.arc(d.x, d.y, outerR, 0, Math.PI * 2);
-          octx.fill();
-        }
+        for (let i = 1; i < outlinePoints.length; i++) pushInterpolated(outlinePoints[i - 1], outlinePoints[i]);
+        octx.save(); octx.fillStyle = colorPicker.value;
+        for (const d of dabs) { octx.beginPath(); octx.arc(d.x, d.y, sizeAtPressure(d.pressure) / 2 + lineW, 0, Math.PI * 2); octx.fill(); }
         octx.restore();
-
-        // Pass 2: Inner core (transparent cutout or white fill)
-        octx.save();
-        octx.globalCompositeOperation = outlineTransparent.checked ? 'destination-out' : 'source-over';
-        octx.fillStyle = '#ffffff';
-        for (const d of dabs) {
-          const innerR = Math.max(0.25, sizeAtPressure(d.pressure) / 2);
-          octx.beginPath();
-          octx.arc(d.x, d.y, innerR, 0, Math.PI * 2);
-          octx.fill();
-        }
+        octx.save(); octx.globalCompositeOperation = outlineTransparent.checked ? 'destination-out' : 'source-over'; octx.fillStyle = '#ffffff';
+        for (const d of dabs) { octx.beginPath(); octx.arc(d.x, d.y, Math.max(0.25, sizeAtPressure(d.pressure) / 2), 0, Math.PI * 2); octx.fill(); }
         octx.restore();
       }
 
       canvasWrap.addEventListener('pointerdown', e => {
         if (!spaceHeld || e.button !== 0) return;
-        e.preventDefault();
-        panning = true;
-        panPointerId = e.pointerId;
-        panStartX = e.clientX;
-        panStartY = e.clientY;
-        panStartOffsetX = panOffsetX;
-        panStartOffsetY = panOffsetY;
-        canvasWrap.style.cursor = 'grabbing';
-        canvasWrap.setPointerCapture(e.pointerId);
+        e.preventDefault(); panning = true; panPointerId = e.pointerId; panStartX = e.clientX; panStartY = e.clientY; panStartOffsetX = panOffsetX; panStartOffsetY = panOffsetY;
+        canvasWrap.style.cursor = 'grabbing'; canvasWrap.setPointerCapture(e.pointerId);
       });
-
-      canvasWrap.addEventListener('pointermove', e => {
-        if (!panning || e.pointerId !== panPointerId) return;
-        panOffsetX = panStartOffsetX + (e.clientX - panStartX);
-        panOffsetY = panStartOffsetY + (e.clientY - panStartY);
-        applyZoomAndPan();
-      });
-
-      function endPan(e) {
-        if (!panning || e.pointerId !== panPointerId) return;
-        panning = false;
-        panPointerId = null;
-        canvasWrap.style.cursor = spaceHeld ? 'grab' : '';
-      }
+      canvasWrap.addEventListener('pointermove', e => { if (!panning || e.pointerId !== panPointerId) return; panOffsetX = panStartOffsetX + (e.clientX - panStartX); panOffsetY = panStartOffsetY + (e.clientY - panStartY); applyZoomAndPan(); });
+      function endPan(e) { if (!panning || e.pointerId !== panPointerId) return; panning = false; panPointerId = null; canvasWrap.style.cursor = spaceHeld ? 'grab' : ''; }
       canvasWrap.addEventListener('pointerup', endPan);
       canvasWrap.addEventListener('pointercancel', endPan);
 
       // Hotkeys
       window.addEventListener('keydown', e => {
+        const key = e.key.toLowerCase();
+        if (newModal.classList.contains('open')) {
+          if (key === 'enter') { e.preventDefault(); commitNewCanvas(); return; }
+          if (key === 'escape') { e.preventDefault(); closeNewCanvasModalAndReload(); return; }
+        }
         const tag = (e.target && e.target.tagName) || '';
         if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-        const key = e.key.toLowerCase();
 
         if (key === 'escape') {
+          if (collabModal.classList.contains('open')) { e.preventDefault(); collabModal.classList.remove('open'); return; }
+          if (leaveCollabModal.classList.contains('open')) { e.preventDefault(); leaveCollabModal.classList.remove('open'); return; }
+          if (exitModal.classList.contains('open')) { e.preventDefault(); exitModal.classList.remove('open'); return; }
           if (deleteLayerModal.classList.contains('open')) { e.preventDefault(); closeDeleteLayerModal(); return; }
           if (layerContextMenu.classList.contains('open')) { e.preventDefault(); closeLayerContextMenu(); return; }
           if (transforming) { cancelTransform(); return; }
-          geoPoints = []; geoHoverPoint = null;
-          geoSelectPoints = []; geoSelectHoverPoint = null;
-          selection = null; composite();
-          return;
+          geoPoints = []; geoHoverPoint = null; geoSelectPoints = []; geoSelectHoverPoint = null; selection = null; composite(); return;
         }
-
         if (e.code === 'Space') { e.preventDefault(); spaceHeld = true; canvasWrap.style.cursor = 'grab'; return; }
         if (e.ctrlKey || e.metaKey) {
           if (key === 'z') { e.preventDefault(); undo(); }
           else if (key === 'r') { e.preventDefault(); redo(); }
-          else if (e.key === '+' || e.key === '=' || e.code === 'Equal' || e.code === 'NumpadAdd') {
-            e.preventDefault(); if (canvasOpen) stepZoom(1);
-          } else if (e.key === '-' || e.key === '_' || e.code === 'Minus' || e.code === 'NumpadSubtract') {
-            e.preventDefault(); if (canvasOpen) stepZoom(-1);
-          } else if (key === 'a' && canvasOpen) {
-            e.preventDefault();
-            const fullMask = createMaskCanvas();
-            const fmctx = fullMask.getContext('2d');
-            fmctx.fillStyle = '#000000';
-            fmctx.fillRect(0, 0, canvasWidth, canvasHeight);
-            const bounds = { x: 0, y: 0, w: canvasWidth, h: canvasHeight };
-            selection = { mask: fullMask, preview: buildSelectionPreviewCanvas(fullMask), bounds, offsetX: 0, offsetY: 0, previewOffsetX: 0, previewOffsetY: 0, x: 0, y: 0, w: canvasWidth, h: canvasHeight, points: null, isGeo: false };
+          else if (key === '+' || key === '=' || e.code === 'Equal' || e.code === 'NumpadAdd') { e.preventDefault(); if (canvasOpen) stepZoom(1); }
+          else if (key === '-' || key === '_' || e.code === 'Minus' || e.code === 'NumpadSubtract') { e.preventDefault(); if (canvasOpen) stepZoom(-1); }
+          else if (key === 'a' && canvasOpen) {
+            e.preventDefault(); const fullMask = createMaskCanvas(); const fmctx = fullMask.getContext('2d'); fmctx.fillStyle = '#000000'; fmctx.fillRect(0, 0, canvasWidth, canvasHeight);
+            selection = { mask: fullMask, preview: buildSelectionPreviewCanvas(fullMask), bounds: { x: 0, y: 0, w: canvasWidth, h: canvasHeight }, offsetX: 0, offsetY: 0, previewOffsetX: 0, previewOffsetY: 0, x: 0, y: 0, w: canvasWidth, h: canvasHeight, points: null, isGeo: false };
             composite();
-            status.textContent = 'Selected all — Shift+T to transform';
-          } else if (key === 'd') { e.preventDefault(); selection = null; composite(); status.textContent = 'Deselected'; }
+          } else if (key === 'd') { e.preventDefault(); selection = null; composite(); }
           else if (key === 'c') { e.preventDefault(); copyActiveLayerSelection(); }
           else if (key === 'v') { e.preventDefault(); pasteClipboard(); }
           return;
@@ -3261,46 +3136,25 @@
         else if (key === 'f') toggleFlipCanvas();
         else if (key === 'z') setTool(tool === 'zoomIn' ? 'zoomOut' : 'zoomIn');
         else if (key === 'h') { halftoneIdx = (halftoneIdx + 1) % HALFTONE_LEVELS.length; updateHud(); }
-        else if (key === 'enter' && tool === 'speedLine' && speedCurved.checked && speedFocal && speedCurvePts.length === 3) {
-          generateCurvedSpeedLines(getActiveLayer(), speedFocal, speedCurvePts[0], speedCurvePts[1], speedCurvePts[2]);
-          speedFocal = null;
-          speedCurvePts = [];
-          draggingSpeedCtrl = false;
-          status.textContent = 'Speed Lines (Curved): rendered — click focal point for next set';
-          composite();
-        } else if (key === 'enter' && tool === 'geoLasso' && geoPoints.length >= 3) {
-          fillLassoPath(geoPoints, true); geoPoints = []; geoHoverPoint = null; composite();
-        } else if (key === 'enter' && tool === 'geoSelect' && geoSelectPoints.length >= 3) {
-          commitSelectionPoints([...geoSelectPoints], true, 'replace'); geoSelectPoints = []; geoSelectHoverPoint = null; composite();
-        } else if (key === 'enter' && transforming) commitTransform();
-        else if (e.key === 'Delete' || key === 'delete') {
-          if (!canvasOpen) return;
-          e.preventDefault();
-          const layer = getActiveLayer();
-          if (!layer) return;
-          if (selection) {
-            pushUndoState(layer);
-            const lctx = layer.canvas.getContext('2d');
-            lctx.save();
-            applySelectionClip(lctx);
-            lctx.clearRect(0, 0, canvasWidth, canvasHeight);
-            lctx.restore();
-            composite();
-            status.textContent = 'Cleared selection content';
-          } else {
-            clearCanvasModal.classList.add('open');
-          }
+        else if (key === 'enter' && tool === 'speedLine' && speedCurved.checked && speedFocal && speedCurvePts.length === 3) { generateCurvedSpeedLines(getActiveLayer(), speedFocal, speedCurvePts[0], speedCurvePts[1], speedCurvePts[2]); speedFocal = null; speedCurvePts = []; draggingSpeedCtrl = false; composite(); }
+        else if (key === 'enter' && tool === 'geoLasso' && geoPoints.length >= 3) { fillLassoPath(geoPoints, true); geoPoints = []; geoHoverPoint = null; composite(); }
+        else if (key === 'enter' && tool === 'geoSelect' && geoSelectPoints.length >= 3) { commitSelectionPoints([...geoSelectPoints], true, 'replace'); geoSelectPoints = []; geoSelectHoverPoint = null; composite(); }
+        else if (key === 'enter' && transforming) commitTransform();
+        else if (e.key === 'Delete' || e.key === 'delete') {
+          if (!canvasOpen) return; e.preventDefault(); const layer = getActiveLayer(); if (!layer) return;
+          if (selection) { pushUndoState(layer); const lctx = layer.canvas.getContext('2d'); lctx.save(); applySelectionClip(lctx); lctx.clearRect(0, 0, canvasWidth, canvasHeight); lctx.restore(); composite(); syncLayerToCollab(layer); }
+          else clearCanvasModal.classList.add('open');
         }
       }, true);
 
       window.addEventListener('keyup', e => { if (e.code === 'Space') { spaceHeld = false; panning = false; canvasWrap.style.cursor = ''; } }, true);
+      window.addEventListener('blur', () => { spaceHeld = false; panning = false; panPointerId = null; drawing = false; pickingColor = false; moving = false; draggingSpeedCtrl = false; activePointerId = null; smudgeBuffer = null; lastRawPt = null; canvasWrap.style.cursor = ''; });
+      window.addEventListener('beforeunload', () => { if (collabMode) broadcastCollab({ type: 'bye', username: collabUsername }); });
 
-      window.addEventListener('blur', () => {
-        spaceHeld = false; panning = false; panPointerId = null;
-        drawing = false; pickingColor = false; moving = false; draggingSpeedCtrl = false;
-        activePointerId = null; smudgeBuffer = null; lastRawPt = null;
-        canvasWrap.style.cursor = '';
-      });
+      exitPageBtn.onclick = () => { if (!canvasOpen) { window.location.href = EXIT_URL; return; } exitModal.classList.add('open'); };
+      exitCancelBtn.onclick = () => exitModal.classList.remove('open');
+      exitWithoutSaveBtn.onclick = () => { exitModal.classList.remove('open'); window.location.href = EXIT_URL; };
+      exitSavePsdBtn.onclick = () => { exitModal.classList.remove('open'); if (canvasOpen) exportPsd(); setTimeout(() => { window.location.href = EXIT_URL; }, 250); };
 
       // Button bindings
       document.getElementById('penBtn').onclick = () => setTool('pen');
@@ -3319,6 +3173,8 @@
       document.getElementById('flipBtn').onclick = toggleFlipCanvas;
       document.getElementById('undoBtn').onclick = undo;
       document.getElementById('redoBtn').onclick = redo;
+      document.getElementById('copyBtn').onclick = copyActiveLayerSelection;
+      document.getElementById('pasteBtn').onclick = pasteClipboard;
 
       document.getElementById('railPenBtn').onclick = () => setTool('pen');
       document.getElementById('railPencilBtn').onclick = () => setTool(tool === 'pencil' ? 'pencilEraser' : 'pencil');
@@ -3337,9 +3193,18 @@
       document.getElementById('railRedoBtn').onclick = redo;
       document.getElementById('railExportPngBtn').onclick = () => document.getElementById('exportPngBtn').click();
       document.getElementById('railExportPsdBtn').onclick = () => exportPsd();
-      document.getElementById('railDeleteBtn').onclick = () => { const l = getActiveLayer(); if (l) { pushUndoState(l); l.canvas.getContext('2d').clearRect(0, 0, canvasWidth, canvasHeight); composite(); } };
+      document.getElementById('railDeleteBtn').onclick = () => { const l = getActiveLayer(); if (l) { pushUndoState(l); l.canvas.getContext('2d').clearRect(0, 0, canvasWidth, canvasHeight); composite(); syncLayerToCollab(l); } };
 
-      document.getElementById('addLayerBtn').onclick = () => { const l = createLayer(); layers.push(l); activeLayerId = l.id; renderLayers(); composite(); };
+      document.getElementById('addLayerBtn').onclick = () => {
+        if (collabMode && getOwnedLayerCount(clientId) >= MAX_COLLAB_LAYERS_PER_USER) {
+          status.textContent = `Collab limit: max ${MAX_COLLAB_LAYERS_PER_USER} independent layers per user`;
+          return;
+        }
+        const owner = collabMode ? clientId : null;
+        const name = collabMode ? `${collabUsername} - L${getOwnedLayerCount(clientId) + 1}` : undefined;
+        const l = createLayer(name, null, owner);
+        layers.push(l); activeLayerId = l.id; renderLayers(); composite(); syncLayerToCollab(l);
+      };
       document.getElementById('delLayerBtn').onclick = () => { if (activeLayerId !== null) openDeleteLayerModal(activeLayerId); };
       document.getElementById('fillLayerBtn').onclick = () => {
         const l = getActiveLayer(); if (!l) return; pushUndoState(l);
@@ -3347,349 +3212,179 @@
         const bctx = buf.getContext('2d'); bctx.fillStyle = getActivePaintStyle(bctx); bctx.fillRect(0, 0, canvasWidth, canvasHeight);
         if (selection && selection.mask) applyMaskToBuffer(buf);
         const lctx = l.canvas.getContext('2d'); lctx.save(); lctx.globalAlpha = Number(opacityRange.value) / 100; lctx.drawImage(buf, 0, 0); lctx.restore();
-        composite();
+        composite(); syncLayerToCollab(l);
       };
-      document.getElementById('clearLayerBtn').onclick = () => { const l = getActiveLayer(); if (!l) return; pushUndoState(l); l.canvas.getContext('2d').clearRect(0, 0, canvasWidth, canvasHeight); composite(); };
+      document.getElementById('clearLayerBtn').onclick = () => { const l = getActiveLayer(); if (!l) return; pushUndoState(l); l.canvas.getContext('2d').clearRect(0, 0, canvasWidth, canvasHeight); composite(); syncLayerToCollab(l); };
 
-      // Modals
-      document.getElementById('newCanvasBtn').onclick = () => newModal.classList.add('open');
-      document.getElementById('emptyNewBtn').onclick = () => newModal.classList.add('open');
-      document.getElementById('newCancelBtn').onclick = () => newModal.classList.remove('open');
-      document.getElementById('newLoadPsdBtn').onclick = () => { newModal.classList.remove('open'); psdFileInput.click(); };
-      document.getElementById('newCreateBtn').onclick = () => {
-        newModal.classList.remove('open');
-        initCanvas(Number(document.getElementById('newWidth').value) || 1200, Number(document.getElementById('newHeight').value) || 900, Number(document.getElementById('newDpi').value) || 300);
-      };
+      function reloadWelcomeAnimation() {
+        if (!emptyLogoOverlay) return;
+        emptyLogoOverlay.classList.remove('fading'); void emptyLogoOverlay.offsetWidth;
+        const img = emptyLogoOverlay.querySelector('img');
+        if (img && img.src) { const baseSrc = img.src.split('&_t=')[0]; img.src = baseSrc + '&_t=' + Date.now(); }
+      }
+
+      const newWidthInput = document.getElementById('newWidth'), newHeightInput = document.getElementById('newHeight'), newDpiInput = document.getElementById('newDpi');
+      const newPresetTabs = document.querySelectorAll('#newPresetTabs .new-preset-tab');
+      function applyNewCanvasPreset(presetKey) {
+        newPresetTabs.forEach(btn => btn.classList.toggle('active', btn.dataset.preset === presetKey));
+        if (presetKey === 'screen') { newWidthInput.value = window.screen.width || 1920; newHeightInput.value = window.screen.height || 1080; newDpiInput.value = 96; }
+        else if (presetKey === 'square') { newWidthInput.value = 2048; newHeightInput.value = 2048; newDpiInput.value = 300; }
+        else if (presetKey === 'a4') { newWidthInput.value = 2480; newHeightInput.value = 3508; newDpiInput.value = 300; }
+        else if (presetKey === '4k') { newWidthInput.value = 3840; newHeightInput.value = 2160; newDpiInput.value = 140; }
+        else if (presetKey === 'photo') { newWidthInput.value = 1200; newHeightInput.value = 1800; newDpiInput.value = 300; }
+      }
+      newPresetTabs.forEach(btn => btn.addEventListener('click', () => applyNewCanvasPreset(btn.dataset.preset)));
+      function openNewCanvasModal() { applyNewCanvasPreset('custom'); newModal.classList.add('open'); }
+      function closeNewCanvasModalAndReload() { newModal.classList.remove('open'); if (!canvasOpen) reloadWelcomeAnimation(); }
+      function commitNewCanvas() { newModal.classList.remove('open'); initCanvas(Number(newWidthInput.value) || 1200, Number(newHeightInput.value) || 900, Number(newDpiInput.value) || 300); }
+
+      document.getElementById('newCanvasBtn').onclick = openNewCanvasModal;
+      document.getElementById('emptyNewBtn').onclick = openNewCanvasModal;
+      document.getElementById('newCancelBtn').onclick = closeNewCanvasModalAndReload;
+      document.getElementById('newLoadPsdBtn').onclick = () => { if (collabMode === 'host') return; newModal.classList.remove('open'); psdFileInput.click(); };
+      document.getElementById('newCreateBtn').onclick = commitNewCanvas;
+
+      // Timer Widget
+      const timerDisplay = document.getElementById('timerDisplay'), timerStartPauseBtn = document.getElementById('timerStartPauseBtn'), timerStopBtn = document.getElementById('timerStopBtn');
+      const TIMER_PRESETS = [15, 30, 60];
+      let timerPresetIdx = 0, timerRemainingSec = TIMER_PRESETS[0] * 60, timerInterval = null;
+      function updateTimerDisplay() { const m = Math.floor(timerRemainingSec / 60), s = timerRemainingSec % 60; timerDisplay.textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`; }
+      timerDisplay.addEventListener('click', () => { if (timerInterval) { clearInterval(timerInterval); timerInterval = null; timerStartPauseBtn.textContent = 'Start'; } timerPresetIdx = (timerPresetIdx + 1) % TIMER_PRESETS.length; timerRemainingSec = TIMER_PRESETS[timerPresetIdx] * 60; updateTimerDisplay(); });
+      timerStartPauseBtn.addEventListener('click', () => {
+        if (timerInterval) { clearInterval(timerInterval); timerInterval = null; timerStartPauseBtn.textContent = 'Start'; }
+        else { if (timerRemainingSec <= 0) timerRemainingSec = TIMER_PRESETS[timerPresetIdx] * 60; timerStartPauseBtn.textContent = 'Pause'; timerInterval = setInterval(() => { if (timerRemainingSec > 0) { timerRemainingSec--; updateTimerDisplay(); } if (timerRemainingSec <= 0) { clearInterval(timerInterval); timerInterval = null; timerStartPauseBtn.textContent = 'Start'; } }, 1000); }
+      });
+      timerStopBtn.addEventListener('click', () => { if (timerInterval) { clearInterval(timerInterval); timerInterval = null; } timerStartPauseBtn.textContent = 'Start'; timerRemainingSec = TIMER_PRESETS[timerPresetIdx] * 60; updateTimerDisplay(); });
+      updateTimerDisplay();
 
       document.getElementById('clearCancelBtn').onclick = () => clearCanvasModal.classList.remove('open');
-      document.getElementById('clearConfirmBtn').onclick = () => {
-        clearCanvasModal.classList.remove('open');
-        const layer = getActiveLayer(); if (!layer) return;
-        pushUndoState(layer);
-        layer.canvas.getContext('2d').clearRect(0, 0, canvasWidth, canvasHeight);
-        composite(); status.textContent = 'Cleared canvas content';
-      };
+      document.getElementById('clearConfirmBtn').onclick = () => { clearCanvasModal.classList.remove('open'); const layer = getActiveLayer(); if (!layer) return; pushUndoState(layer); layer.canvas.getContext('2d').clearRect(0, 0, canvasWidth, canvasHeight); composite(); syncLayerToCollab(layer); };
 
-      document.getElementById('closeCanvasBtn').onclick = () => { if (canvasOpen) closeModal.classList.add('open'); };
+      document.getElementById('closeCanvasBtn').onclick = () => { if (collabMode === 'host') return; if (canvasOpen) closeModal.classList.add('open'); };
       document.getElementById('closeCancelBtn').onclick = () => closeModal.classList.remove('open');
       document.getElementById('closeDeleteBtn').onclick = () => { closeModal.classList.remove('open'); closeCanvas(); };
       document.getElementById('closeSavePsdBtn').onclick = () => { closeModal.classList.remove('open'); exportPsd(); closeCanvas(); };
 
-      document.getElementById('resizeBtn').onclick = () => {
-        if (!canvasOpen) return;
-        document.getElementById('resizeWidth').value = canvasWidth;
-        document.getElementById('resizeHeight').value = canvasHeight;
-        resizeModal.classList.add('open');
-      };
+      document.getElementById('resizeBtn').onclick = () => { if (collabMode === 'host' || !canvasOpen) return; document.getElementById('resizeWidth').value = canvasWidth; document.getElementById('resizeHeight').value = canvasHeight; resizeModal.classList.add('open'); };
       document.getElementById('resizeCancelBtn').onclick = () => resizeModal.classList.remove('open');
       document.getElementById('resizeApplyBtn').onclick = () => {
         const nw = Math.max(100, Math.min(6000, Math.round(Number(document.getElementById('resizeWidth').value) || canvasWidth)));
         const nh = Math.max(100, Math.min(6000, Math.round(Number(document.getElementById('resizeHeight').value) || canvasHeight)));
-        for (const l of layers) {
-          const nc = document.createElement('canvas'); nc.width = nw; nc.height = nh;
-          nc.getContext('2d').drawImage(l.canvas, 0, 0); l.canvas = nc;
-        }
-        canvasWidth = nw; canvasHeight = nh; canvas.width = nw; canvas.height = nh;
-        resizeModal.classList.remove('open'); applyZoomAndPan(); composite();
-        status.textContent = `Resized canvas to ${nw} × ${nh}`;
+        for (const l of layers) { const nc = document.createElement('canvas'); nc.width = nw; nc.height = nh; nc.getContext('2d').drawImage(l.canvas, 0, 0); l.canvas = nc; }
+        canvasWidth = nw; canvasHeight = nh; canvas.width = nw; canvas.height = nh; resizeModal.classList.remove('open'); applyZoomAndPan(); composite();
       };
 
       document.getElementById('exportPngBtn').onclick = () => { if (!canvasOpen) return; const a = document.createElement('a'); a.download = 'juumpei-drawing.png'; a.href = canvas.toDataURL('image/png'); a.click(); };
 
       function exportPsd() {
         if (!canvasOpen) return;
-        const w = canvasWidth, h = canvasHeight;
-        const planeSize = w * h;
-        const enc = new TextEncoder();
-
-        // Build Layer Records & Channel Data (bottom-to-top in layers[])
-        const channelIds = [0, 1, 2, -1]; // R, G, B, A
+        const w = canvasWidth, h = canvasHeight, planeSize = w * h, enc = new TextEncoder(), channelIds = [0, 1, 2, -1];
         const layerEntries = layers.map((l, idx) => {
           const pixels = l.canvas.getContext('2d').getImageData(0, 0, w, h).data;
-          const chBuffers = channelIds.map(id => {
-            const chIdx = id === -1 ? 3 : id;
-            const data = new Uint8Array(2 + planeSize);
-            // compression = 0 (Raw)
-            data[0] = 0; data[1] = 0;
-            for (let i = 0; i < planeSize; i++) data[2 + i] = pixels[i * 4 + chIdx];
-            return { id, data };
-          });
-          const rawName = (l.name || `Layer ${idx + 1}`).slice(0, 255);
-          const nameBytes = enc.encode(rawName);
-          // Pascal string padded to multiple of 4 bytes (including 1-byte length prefix)
-          const nameFieldLen = Math.ceil((1 + nameBytes.length) / 4) * 4;
-          const nameField = new Uint8Array(nameFieldLen);
-          nameField[0] = nameBytes.length;
-          nameField.set(nameBytes, 1);
-
-          const blendKey = l.blendMode === 'multiply' ? 'mul ' : 'norm';
-          const flags = l.visible ? 0x00 : 0x02; // bit 1 = hidden
-          const opacityByte = Math.max(0, Math.min(255, Math.round((l.opacity ?? 1) * 255)));
-
-          // Extra data: maskLen(4=0) + blendRangeLen(4=0) + nameField
-          const extraLen = 4 + 4 + nameFieldLen;
-          // Record header: 4*4 bounds + 2 numCh + 4*6 chInfo + 4 '8BIM' + 4 blend + 1 opacity + 1 clip + 1 flags + 1 filler + 4 extraLen
-          const recLen = 16 + 2 + channelIds.length * 6 + 4 + 4 + 1 + 1 + 1 + 1 + 4 + extraLen;
+          const chBuffers = channelIds.map(id => { const chIdx = id === -1 ? 3 : id, data = new Uint8Array(2 + planeSize); data[0] = 0; data[1] = 0; for (let i = 0; i < planeSize; i++) data[2 + i] = pixels[i * 4 + chIdx]; return { id, data }; });
+          const nameBytes = enc.encode((l.name || `Layer ${idx + 1}`).slice(0, 255));
+          const nameFieldLen = Math.ceil((1 + nameBytes.length) / 4) * 4, nameField = new Uint8Array(nameFieldLen); nameField[0] = nameBytes.length; nameField.set(nameBytes, 1);
+          const blendKey = l.blendMode === 'multiply' ? 'mul ' : 'norm', flags = l.visible ? 0x00 : 0x02, opacityByte = Math.max(0, Math.min(255, Math.round((l.opacity ?? 1) * 255)));
+          const extraLen = 4 + 4 + nameFieldLen, recLen = 16 + 2 + channelIds.length * 6 + 4 + 4 + 1 + 1 + 1 + 1 + 4 + extraLen;
           return { l, chBuffers, blendKey, flags, opacityByte, nameField, extraLen, recLen };
         });
-
-        let layerRecordsSize = 2; // count (int16)
-        let channelImageDataSize = 0;
-        for (const le of layerEntries) {
-          layerRecordsSize += le.recLen;
-          for (const cb of le.chBuffers) channelImageDataSize += cb.data.length;
-        }
+        let layerRecordsSize = 2, channelImageDataSize = 0;
+        for (const le of layerEntries) { layerRecordsSize += le.recLen; for (const cb of le.chBuffers) channelImageDataSize += cb.data.length; }
         if (layerRecordsSize % 2 !== 0) layerRecordsSize += 1;
-
-        const layerInfoSize = layerRecordsSize + channelImageDataSize;
-        const layerMaskSectionSize = 4 + layerInfoSize; // layerInfoLen(4) + layerInfo + globalMaskLen(4=0) -> wait: globalMaskLen is outside layerInfoLen
-        const totalLayerMaskBytes = 4 + layerInfoSize + 4;
-
-        const flatImg = ctx.getImageData(0, 0, w, h).data;
-        const headerAndMiscSize = 26 + 4 + 4; // header(26) + colorModeDataLen(4=0) + imageResourcesLen(4=0)
-        const compositeSize = 2 + planeSize * 3; // compression(2=0) + R + G + B
-        const totalSize = headerAndMiscSize + totalLayerMaskBytes + compositeSize;
-
-        const buf = new ArrayBuffer(totalSize);
-        const view = new DataView(buf);
-        const bytes = new Uint8Array(buf);
+        const layerInfoSize = layerRecordsSize + channelImageDataSize, totalLayerMaskBytes = 4 + layerInfoSize + 4;
+        const flatImg = ctx.getImageData(0, 0, w, h).data, compositeSize = 2 + planeSize * 3;
+        const buf = new ArrayBuffer(26 + 4 + 4 + totalLayerMaskBytes + compositeSize), view = new DataView(buf), bytes = new Uint8Array(buf);
         let o = 0;
-
-        // PSD Header (26 bytes)
-        bytes.set([0x38, 0x42, 0x50, 0x53], o); o += 4; // 8BPS
-        view.setUint16(o, 1); o += 2; // version
-        o += 6; // reserved
-        view.setUint16(o, 3); o += 2; // composite channels (RGB)
-        view.setUint32(o, h); o += 4;
-        view.setUint32(o, w); o += 4;
-        view.setUint16(o, 8); o += 2; // depth
-        view.setUint16(o, 3); o += 2; // RGB
-
-        // Color Mode Data & Image Resources
-        view.setUint32(o, 0); o += 4;
-        view.setUint32(o, 0); o += 4;
-
-        // Layer and Mask Information Section
-        view.setUint32(o, totalLayerMaskBytes); o += 4;
-        view.setUint32(o, layerInfoSize); o += 4;
-
-        // Layer Records
-        const recordsStart = o;
-        view.setInt16(o, layerEntries.length); o += 2;
+        bytes.set([0x38, 0x42, 0x50, 0x53], o); o += 4; view.setUint16(o, 1); o += 2; o += 6; view.setUint16(o, 3); o += 2; view.setUint32(o, h); o += 4; view.setUint32(o, w); o += 4; view.setUint16(o, 8); o += 2; view.setUint16(o, 3); o += 2;
+        view.setUint32(o, 0); o += 4; view.setUint32(o, 0); o += 4; view.setUint32(o, totalLayerMaskBytes); o += 4; view.setUint32(o, layerInfoSize); o += 4;
+        const recordsStart = o; view.setInt16(o, layerEntries.length); o += 2;
         for (const le of layerEntries) {
-          view.setInt32(o, 0); o += 4; // top
-          view.setInt32(o, 0); o += 4; // left
-          view.setInt32(o, h); o += 4; // bottom
-          view.setInt32(o, w); o += 4; // right
-          view.setUint16(o, le.chBuffers.length); o += 2;
-          for (const cb of le.chBuffers) {
-            view.setInt16(o, cb.id); o += 2;
-            view.setUint32(o, cb.data.length); o += 4;
-          }
-          bytes.set([0x38, 0x42, 0x49, 0x4d], o); o += 4; // 8BIM
-          for (let c = 0; c < 4; c++) bytes[o++] = le.blendKey.charCodeAt(c);
-          bytes[o++] = le.opacityByte;
-          bytes[o++] = 0; // clipping
-          bytes[o++] = le.flags;
-          bytes[o++] = 0; // filler
-          view.setUint32(o, le.extraLen); o += 4;
-          view.setUint32(o, 0); o += 4; // mask len
-          view.setUint32(o, 0); o += 4; // blending ranges len
+          view.setInt32(o, 0); o += 4; view.setInt32(o, 0); o += 4; view.setInt32(o, h); o += 4; view.setInt32(o, w); o += 4; view.setUint16(o, le.chBuffers.length); o += 2;
+          for (const cb of le.chBuffers) { view.setInt16(o, cb.id); o += 2; view.setUint32(o, cb.data.length); o += 4; }
+          bytes.set([0x38, 0x42, 0x49, 0x4d], o); o += 4; for (let c = 0; c < 4; c++) bytes[o++] = le.blendKey.charCodeAt(c);
+          bytes[o++] = le.opacityByte; bytes[o++] = 0; bytes[o++] = le.flags; bytes[o++] = 0; view.setUint32(o, le.extraLen); o += 4; view.setUint32(o, 0); o += 4; view.setUint32(o, 0); o += 4;
           bytes.set(le.nameField, o); o += le.nameField.length;
         }
-        const recordsEnd = o;
-        if ((recordsEnd - recordsStart) % 2 !== 0) o += 1;
-
-        // Channel Image Data
-        for (const le of layerEntries) {
-          for (const cb of le.chBuffers) {
-            bytes.set(cb.data, o);
-            o += cb.data.length;
-          }
-        }
-
-        // Global Layer Mask Info
-        view.setUint32(o, 0); o += 4;
-
-        // Merged Composite Image Data (uncompressed RGB)
-        view.setUint16(o, 0); o += 2;
-        for (let ch = 0; ch < 3; ch++) {
-          for (let i = 0; i < planeSize; i++) bytes[o++] = flatImg[i * 4 + ch];
-        }
-
-        const blob = new Blob([buf], { type: 'application/octet-stream' });
-        const link = document.createElement('a');
-        link.download = 'juumpei-drawing.psd';
-        link.href = URL.createObjectURL(blob);
-        link.click();
-        status.textContent = `Exported PSD with ${layerEntries.length} layer(s) and blend modes`;
+        if ((o - recordsStart) % 2 !== 0) o += 1;
+        for (const le of layerEntries) for (const cb of le.chBuffers) { bytes.set(cb.data, o); o += cb.data.length; }
+        view.setUint32(o, 0); o += 4; view.setUint16(o, 0); o += 2;
+        for (let ch = 0; ch < 3; ch++) for (let i = 0; i < planeSize; i++) bytes[o++] = flatImg[i * 4 + ch];
+        const blob = new Blob([buf], { type: 'application/octet-stream' }), link = document.createElement('a');
+        link.download = 'juumpei-drawing.psd'; link.href = URL.createObjectURL(blob); link.click();
+        status.textContent = `Exported PSD with ${layerEntries.length} preserved layer(s)`;
       }
       document.getElementById('exportPsdBtn').onclick = exportPsd;
 
       function decodePackBits(src, start, expectedLen) {
-        const out = new Uint8Array(expectedLen);
-        let sp = start, dp = 0;
+        const out = new Uint8Array(expectedLen); let sp = start, dp = 0;
         while (dp < expectedLen && sp < src.length) {
-          let n = src[sp++];
-          if (n > 127) n -= 256;
-          if (n >= 0) {
-            const count = n + 1;
-            out.set(src.subarray(sp, sp + count), dp);
-            sp += count; dp += count;
-          } else if (n !== -128) {
-            const count = 1 - n;
-            const val = src[sp++];
-            out.fill(val, dp, dp + count);
-            dp += count;
-          }
+          let n = src[sp++]; if (n > 127) n -= 256;
+          if (n >= 0) { const count = n + 1; out.set(src.subarray(sp, sp + count), dp); sp += count; dp += count; }
+          else if (n !== -128) { const count = 1 - n; out.fill(src[sp++], dp, dp + count); dp += count; }
         }
         return out;
       }
 
       function parsePsdFile(buffer) {
-        const view = new DataView(buffer);
-        const bytes = new Uint8Array(buffer);
-        const sig = String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]);
-        if (sig !== '8BPS') throw new Error('Not a valid PSD file');
-        let o = 4;
-        const version = view.getUint16(o); o += 2;
-        if (version !== 1) throw new Error('Only PSD v1 is supported');
-        o += 6;
-        const channels = view.getUint16(o); o += 2;
-        const height = view.getUint32(o); o += 4;
-        const width = view.getUint32(o); o += 4;
-        const depth = view.getUint16(o); o += 2;
-        const colorMode = view.getUint16(o); o += 2;
+        const view = new DataView(buffer), bytes = new Uint8Array(buffer);
+        if (String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]) !== '8BPS') throw new Error('Not a valid PSD file');
+        let o = 4; if (view.getUint16(o) !== 1) throw new Error('Only PSD v1 is supported'); o += 8;
+        const channels = view.getUint16(o); o += 2; const height = view.getUint32(o); o += 4; const width = view.getUint32(o); o += 4;
+        const depth = view.getUint16(o); o += 2; const colorMode = view.getUint16(o); o += 2;
         if (depth !== 8 || colorMode !== 3) throw new Error('Only 8-bit RGB PSD files are supported');
-
-        const colorDataLen = view.getUint32(o); o += 4 + colorDataLen;
-        const resLen = view.getUint32(o); o += 4 + resLen;
-        const layerMaskLen = view.getUint32(o); o += 4;
-        const layerMaskEnd = o + layerMaskLen;
-
+        o += 4 + view.getUint32(o); o += 4 + view.getUint32(o);
+        const layerMaskLen = view.getUint32(o); o += 4; const layerMaskEnd = o + layerMaskLen;
         const parsedLayers = [];
         if (layerMaskLen > 0) {
           const layerInfoLen = view.getUint32(o); o += 4;
           if (layerInfoLen > 0) {
-            let count = Math.abs(view.getInt16(o)); o += 2;
-            const recs = [];
+            const count = Math.abs(view.getInt16(o)); o += 2; const recs = [];
             for (let i = 0; i < count; i++) {
-              const top = view.getInt32(o); o += 4;
-              const left = view.getInt32(o); o += 4;
-              const bottom = view.getInt32(o); o += 4;
-              const right = view.getInt32(o); o += 4;
-              const numCh = view.getUint16(o); o += 2;
-              const chInfo = [];
-              for (let c = 0; c < numCh; c++) {
-                const id = view.getInt16(o); o += 2;
-                const len = view.getUint32(o); o += 4;
-                chInfo.push({ id, len });
-              }
-              o += 4;
-              const blend = String.fromCharCode(bytes[o], bytes[o + 1], bytes[o + 2], bytes[o + 3]); o += 4;
-              const opacity = bytes[o++] / 255;
-              o += 3;
-              const extraLen = view.getUint32(o); o += 4;
-              const extraEnd = o + extraLen;
-              const maskLen = view.getUint32(o); o += 4 + maskLen;
-              const blendRangeLen = view.getUint32(o); o += 4 + blendRangeLen;
-              const nameLen = bytes[o++];
-              let name = '';
-              for (let j = 0; j < nameLen; j++) name += String.fromCharCode(bytes[o + j]);
-              o = extraEnd;
+              const top = view.getInt32(o); o += 4; const left = view.getInt32(o); o += 4; const bottom = view.getInt32(o); o += 4; const right = view.getInt32(o); o += 4;
+              const numCh = view.getUint16(o); o += 2; const chInfo = [];
+              for (let c = 0; c < numCh; c++) { chInfo.push({ id: view.getInt16(o), len: view.getUint32(o + 2) }); o += 6; }
+              o += 4; const blend = String.fromCharCode(bytes[o], bytes[o + 1], bytes[o + 2], bytes[o + 3]); o += 4; const opacity = bytes[o++] / 255; o += 3;
+              const extraLen = view.getUint32(o); o += 4; const extraEnd = o + extraLen;
+              o += 4 + view.getUint32(o); o += 4 + view.getUint32(o);
+              const nameLen = bytes[o++]; let name = ''; for (let j = 0; j < nameLen; j++) name += String.fromCharCode(bytes[o + j]); o = extraEnd;
               recs.push({ top, left, bottom, right, chInfo, blend, opacity, name: name || `Layer ${i + 1}` });
             }
-
-            const take = recs.slice(0, 5);
-            for (const r of take) {
-              const lw = Math.max(0, r.right - r.left);
-              const lh = Math.max(0, r.bottom - r.top);
-              const chData = {};
-              for (const ci of r.chInfo) {
-                const comp = view.getUint16(o);
-                const rawStart = o + 2;
-                if (lw > 0 && lh > 0) {
-                  if (comp === 0) chData[ci.id] = bytes.subarray(rawStart, rawStart + lw * lh);
-                  else if (comp === 1) chData[ci.id] = decodePackBits(bytes, rawStart + lh * 2, lw * lh);
-                }
-                o += ci.len;
-              }
-              if (lw === 0 || lh === 0) continue;
-              const lc = document.createElement('canvas');
-              lc.width = width; lc.height = height;
-              const lctx = lc.getContext('2d');
-              const imgData = lctx.createImageData(lw, lh);
-              const d = imgData.data;
-              const R = chData[0], G = chData[1], B = chData[2], A = chData[-1];
-              for (let p = 0; p < lw * lh; p++) {
-                d[p * 4] = R ? R[p] : 0;
-                d[p * 4 + 1] = G ? G[p] : 0;
-                d[p * 4 + 2] = B ? B[p] : 0;
-                d[p * 4 + 3] = A ? A[p] : 255;
-              }
+            for (const r of recs.slice(0, 5)) {
+              const lw = Math.max(0, r.right - r.left), lh = Math.max(0, r.bottom - r.top), chData = {};
+              for (const ci of r.chInfo) { const comp = view.getUint16(o), rawStart = o + 2; if (lw > 0 && lh > 0) chData[ci.id] = comp === 0 ? bytes.subarray(rawStart, rawStart + lw * lh) : decodePackBits(bytes, rawStart + lh * 2, lw * lh); o += ci.len; }
+              if (!lw || !lh) continue;
+              const lc = document.createElement('canvas'); lc.width = width; lc.height = height; const lctx = lc.getContext('2d'), imgData = lctx.createImageData(lw, lh), d = imgData.data;
+              for (let p = 0; p < lw * lh; p++) { d[p * 4] = chData[0]?.[p] ?? 0; d[p * 4 + 1] = chData[1]?.[p] ?? 0; d[p * 4 + 2] = chData[2]?.[p] ?? 0; d[p * 4 + 3] = chData[-1]?.[p] ?? 255; }
               lctx.putImageData(imgData, r.left, r.top);
-              parsedLayers.push({
-                id: layerCounter++, name: r.name, canvas: lc, visible: true,
-                blendMode: r.blend === 'mul ' ? 'multiply' : 'normal', opacity: r.opacity
-              });
+              parsedLayers.push({ id: layerCounter++, name: r.name, canvas: lc, visible: true, blendMode: r.blend === 'mul ' ? 'multiply' : 'normal', opacity: r.opacity, ownerId: null });
             }
           }
         }
-
-        if (parsedLayers.length === 0) {
-          o = layerMaskEnd;
-          const comp = view.getUint16(o); o += 2;
-          const planeSize = width * height;
-          const planes = [];
-          if (comp === 0) {
-            for (let c = 0; c < Math.min(4, channels); c++) {
-              planes.push(bytes.subarray(o, o + planeSize)); o += planeSize;
-            }
-          } else if (comp === 1) {
-            o += channels * height * 2;
-            const decoded = decodePackBits(bytes, o, planeSize * Math.min(4, channels));
-            for (let c = 0; c < Math.min(4, channels); c++) {
-              planes.push(decoded.subarray(c * planeSize, (c + 1) * planeSize));
-            }
-          }
-          const lc = document.createElement('canvas');
-          lc.width = width; lc.height = height;
-          const lctx = lc.getContext('2d');
-          const imgData = lctx.createImageData(width, height);
-          const d = imgData.data;
-          for (let p = 0; p < planeSize; p++) {
-            d[p * 4] = planes[0] ? planes[0][p] : 255;
-            d[p * 4 + 1] = planes[1] ? planes[1][p] : 255;
-            d[p * 4 + 2] = planes[2] ? planes[2][p] : 255;
-            d[p * 4 + 3] = planes[3] ? planes[3][p] : 255;
-          }
+        if (!parsedLayers.length) {
+          o = layerMaskEnd; const comp = view.getUint16(o); o += 2; const planeSize = width * height, planes = [];
+          if (comp === 0) for (let c = 0; c < Math.min(4, channels); c++) { planes.push(bytes.subarray(o, o + planeSize)); o += planeSize; }
+          const lc = document.createElement('canvas'); lc.width = width; lc.height = height; const lctx = lc.getContext('2d'), imgData = lctx.createImageData(width, height), d = imgData.data;
+          for (let p = 0; p < planeSize; p++) { d[p * 4] = planes[0]?.[p] ?? 255; d[p * 4 + 1] = planes[1]?.[p] ?? 255; d[p * 4 + 2] = planes[2]?.[p] ?? 255; d[p * 4 + 3] = planes[3]?.[p] ?? 255; }
           lctx.putImageData(imgData, 0, 0);
-          parsedLayers.push({ id: layerCounter++, name: 'Background', canvas: lc, visible: true, blendMode: 'normal', opacity: 1 });
+          parsedLayers.push({ id: layerCounter++, name: 'Background', canvas: lc, visible: true, blendMode: 'normal', opacity: 1, ownerId: null });
         }
-
         return { width, height, layers: parsedLayers };
       }
 
-      document.getElementById('loadPsdBtn').onclick = () => psdFileInput.click();
-      document.getElementById('emptyLoadPsdBtn').onclick = () => psdFileInput.click();
+      document.getElementById('loadPsdBtn').onclick = () => { if (collabMode !== 'host') psdFileInput.click(); };
+      document.getElementById('emptyLoadPsdBtn').onclick = () => { if (collabMode !== 'host') psdFileInput.click(); };
       psdFileInput.addEventListener('change', async e => {
-        const file = e.target.files[0];
-        if (!file) return;
+        if (collabMode === 'host') { psdFileInput.value = ''; return; }
+        const file = e.target.files[0]; if (!file) return;
         try {
-          const buf = await file.arrayBuffer();
-          const psd = parsePsdFile(buf);
-          canvasWidth = psd.width; canvasHeight = psd.height;
-          canvas.width = canvasWidth; canvas.height = canvasHeight;
-          layers = psd.layers; activeLayerId = layers[layers.length - 1].id;
-          canvasOpen = true; zoomIndex = 1; undoStack = []; redoStack = [];
-          selection = null; transforming = false; tfState = null;
-          panOffsetX = 0; panOffsetY = 0;
+          const psd = parsePsdFile(await file.arrayBuffer());
+          canvasWidth = psd.width; canvasHeight = psd.height; canvas.width = canvasWidth; canvas.height = canvasHeight;
+          layers = psd.layers; activeLayerId = layers[layers.length - 1].id; canvasOpen = true; zoomIndex = 1; undoStack = []; redoStack = [];
+          selection = null; transforming = false; tfState = null; panOffsetX = 0; panOffsetY = 0;
           canvas.style.display = 'block'; emptyState.style.display = 'none';
           setCanvasButtonsEnabled(true); applyZoomAndPan(); renderLayers(); composite();
           status.textContent = `Loaded PSD (${layers.length} layer${layers.length === 1 ? '' : 's'})`;
-        } catch (err) {
-          status.textContent = `PSD error: ${err.message}`;
-        }
+        } catch (err) { status.textContent = `PSD error: ${err.message}`; }
         psdFileInput.value = '';
       });
 
