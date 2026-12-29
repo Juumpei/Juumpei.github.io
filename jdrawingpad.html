@@ -816,6 +816,7 @@
       .chat-users-box { width: 120px; }
     }
   </style>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 </head>
 <body>
   <button
@@ -846,6 +847,7 @@
         <button id="joinCollabBtn">Join</button>
         <button id="leaveCollabBtn" class="danger" disabled>Leave</button>
         <span id="collabCodePill" class="collab-code-pill hidden" title="Click to copy join code">Code: <span id="collabCodeText"></span></span>
+        <button id="collabCopyLinkBtn" class="hidden" title="Copy #room= invite link" style="padding:4px 8px;font-size:11px;">Copy Link</button>
       </div>
 
       <div class="toolbar-group">
@@ -1153,7 +1155,7 @@
         <input id="collabJoinCodeInput" type="text" maxlength="20" placeholder="e.g. JMP-A1B2-C3D4" />
       </div>
       <p id="collabModalNote" style="margin:0;font-size:11px;color:var(--muted);">
-        No IP address is shared. Same-browser tabs sync live via BroadcastChannel.
+        No IP address or custom server needed. Connect across devices via WebRTC (PeerJS) using a room code or #room=PASSCODE invite link.
       </p>
       <div class="modal-actions">
         <button id="collabModalCancelBtn">Cancel</button>
@@ -1442,7 +1444,9 @@
       let collabMode = null; // null | 'host' | 'join'
       let collabRoomCode = '';
       let collabUsername = '';
-      let collabChannel = null;
+      const collabCopyLinkBtn = document.getElementById('collabCopyLinkBtn');
+      let collabPeer = null;
+      let collabConns = new Map();
       let collabUsers = new Map(); // clientId -> { username, role }
       let collabPendingAction = 'host'; // 'host' | 'join'
       let collabHeartbeatTimer = null;
@@ -1531,6 +1535,7 @@
         joinCollabBtn.disabled = inSession;
         leaveCollabBtn.disabled = !inSession;
         collabCodePill.classList.toggle('hidden', !inSession);
+        if (collabCopyLinkBtn) collabCopyLinkBtn.classList.toggle('hidden', !inSession);
         collabCodeText.textContent = collabRoomCode;
         collabChatDock.classList.toggle('open', inSession);
         chatRoomLabel.textContent = inSession ? `${collabRoomCode} • ${collabUsername}` : '-';
@@ -1563,15 +1568,67 @@
         }
       }
 
-      function broadcastCollab(payload) {
-        if (!collabChannel || !collabMode) return;
-        try {
-          collabChannel.postMessage({ ...payload, fromId: clientId, roomCode: collabRoomCode, ts: Date.now() });
-        } catch (_) {}
+      function roomPeerId(code) {
+        return 'juumpei-pad-room-' + String(code || '').replace(/[^A-Z0-9]/gi, '').toUpperCase();
+      }
+
+      function getRoomInviteUrl() {
+        const base = window.location.href.split('#')[0];
+        return `${base}#room=${encodeURIComponent(collabRoomCode)}`;
+      }
+
+      function broadcastCollab(payload, excludeConn = null) {
+        if (!collabMode) return;
+        const msg = { ...payload, fromId: payload.fromId || clientId, roomCode: collabRoomCode, ts: Date.now() };
+        for (const conn of collabConns.values()) {
+          if (conn === excludeConn || !conn.open) continue;
+          try { conn.send(msg); } catch (_) {}
+        }
+      }
+
+      function wireDataConnection(conn) {
+        conn.on('open', () => {
+          collabConns.set(conn.peer, conn);
+          if (collabMode === 'join') {
+            try {
+              conn.send({
+                type: 'hello',
+                fromId: clientId,
+                roomCode: collabRoomCode,
+                username: collabUsername,
+                role: 'join',
+                ts: Date.now()
+              });
+            } catch (_) {}
+            for (const l of layers) {
+              if (l.ownerId === clientId) syncLayerToCollab(l);
+            }
+          }
+        });
+
+        conn.on('data', (msg) => {
+          if (!msg || typeof msg !== 'object') return;
+          handleCollabMessage(msg);
+          if (collabMode === 'host' && msg.fromId !== clientId) {
+            broadcastCollab(msg, conn);
+          }
+        });
+
+        conn.on('close', () => {
+          collabConns.delete(conn.peer);
+          if (collabMode === 'join') {
+            appendChatMessage('System', 'Disconnected from HOST.', true);
+            teardownCollabSession('Disconnected from HOST. Layer limits removed.');
+          }
+        });
+
+        conn.on('error', (err) => {
+          status.textContent = `Collab connection error: ${err?.message || err}`;
+        });
       }
 
       function syncLayerToCollab(layer, previewOverlayCanvas = null) {
-        if (!collabChannel || !collabMode || !layer) return;
+        if (!collabMode || !layer) return;
         if (isRemoteLayerLocked(layer)) return;
         try {
           let dataUrl;
@@ -1710,15 +1767,18 @@
       }
 
       function startCollabSession(mode, username, code) {
+        if (typeof Peer === 'undefined') {
+          status.textContent = 'PeerJS failed to load. Check your internet connection.';
+          return;
+        }
         collabMode = mode;
-        collabRoomCode = code;
+        collabRoomCode = code.toUpperCase();
         collabUsername = mode === 'host' ? 'HOST' : username;
 
         if (!canvasOpen) {
           initCanvas(1200, 900, 300);
         }
         if (mode === 'host') {
-          // Ensure HOST has exactly 1 independent layer
           const owned = layers.filter(l => l.ownerId === clientId);
           if (owned.length === 0) {
             const l1 = createLayer('HOST - Layer 1', null, clientId);
@@ -1737,16 +1797,45 @@
         collabUsers.set(clientId, { username: collabUsername, role: mode });
         renderCollabUsers();
         chatMessages.innerHTML = '';
-        appendChatMessage('System', `${collabUsername} entered room ${collabRoomCode}.`, true);
+        appendChatMessage('System', `Connecting to room ${collabRoomCode}...`, true);
 
-        if (collabChannel) collabChannel.close();
-        collabChannel = new BroadcastChannel('juumpei-collab-' + collabRoomCode);
-        collabChannel.onmessage = e => handleCollabMessage(e.data);
+        if (collabPeer) { try { collabPeer.destroy(); } catch (_) {} }
+        collabConns.clear();
 
-        broadcastCollab({ type: 'hello', username: collabUsername, role: mode });
-        for (const l of layers) {
-          if (l.ownerId === clientId) syncLayerToCollab(l);
-        }
+        const peerOptions = {
+          debug: 0,
+          config: {
+            iceServers: [
+              { urls: 'stun:stun.l.google.com:19302' },
+              { urls: 'stun:stun1.l.google.com:19302' }
+            ]
+          }
+        };
+
+        collabPeer = mode === 'host'
+          ? new Peer(roomPeerId(collabRoomCode), peerOptions)
+          : new Peer(undefined, peerOptions);
+
+        collabPeer.on('open', () => {
+          try { history.replaceState(null, '', '#room=' + encodeURIComponent(collabRoomCode)); } catch (_) {}
+          if (mode === 'host') {
+            appendChatMessage('System', `Hosting room ${collabRoomCode}. Share the code or Copy Link!`, true);
+            status.textContent = `Hosting session ${collabRoomCode} as HOST (Add/Delete/Move layers locked)`;
+          } else {
+            const hostConn = collabPeer.connect(roomPeerId(collabRoomCode), { reliable: true });
+            wireDataConnection(hostConn);
+            status.textContent = `Joining session ${collabRoomCode} as ${collabUsername}...`;
+          }
+        });
+
+        collabPeer.on('connection', (conn) => {
+          if (mode === 'host') wireDataConnection(conn);
+        });
+
+        collabPeer.on('error', (err) => {
+          status.textContent = `PeerJS error: ${err?.type || err?.message || err}`;
+          appendChatMessage('System', `Connection error: ${err?.type || err?.message || err}`, true);
+        });
 
         if (collabHeartbeatTimer) clearInterval(collabHeartbeatTimer);
         collabHeartbeatTimer = setInterval(() => {
@@ -1756,9 +1845,6 @@
         applyCollabLocks();
         renderLayers();
         composite();
-        status.textContent = mode === 'host'
-          ? `Hosting session ${collabRoomCode} as HOST (Add/Delete/Move layers locked)`
-          : `Joined session ${collabRoomCode} as ${collabUsername} (1 layer assigned)`;
       }
 
       function teardownCollabSession(customStatus = 'Left collaborative session. Layer limits removed.') {
@@ -1769,7 +1855,14 @@
           broadcastCollab({ type: 'bye', username: collabUsername });
         }
         if (collabHeartbeatTimer) { clearInterval(collabHeartbeatTimer); collabHeartbeatTimer = null; }
-        if (collabChannel) { collabChannel.close(); collabChannel = null; }
+        for (const conn of collabConns.values()) { try { conn.close(); } catch (_) {} }
+        collabConns.clear();
+        if (collabPeer) { try { collabPeer.destroy(); } catch (_) {} collabPeer = null; }
+        try {
+          if (window.location.hash.startsWith('#room=')) {
+            history.replaceState(null, '', window.location.href.split('#')[0]);
+          }
+        } catch (_) {}
         collabMode = null;
         collabRoomCode = '';
         collabUsers.clear();
@@ -1778,6 +1871,25 @@
         renderLayers();
         status.textContent = customStatus;
       }
+
+      if (collabCopyLinkBtn) {
+        collabCopyLinkBtn.onclick = () => {
+          if (!collabRoomCode) return;
+          const url = getRoomInviteUrl();
+          navigator.clipboard?.writeText?.(url).catch(() => {});
+          status.textContent = `Copied invite link: ${url}`;
+        };
+      }
+
+      window.addEventListener('DOMContentLoaded', () => {
+        const m = window.location.hash.match(/^#room=([^&]+)/i);
+        if (m && m[1]) {
+          const code = decodeURIComponent(m[1]).trim().toUpperCase();
+          openCollabModal('join');
+          collabJoinCodeInput.value = code;
+          setTimeout(() => collabUsernameInput.focus(), 40);
+        }
+      });
 
       hostCollabBtn.onclick = () => openCollabModal('host');
       joinCollabBtn.onclick = () => openCollabModal('join');
