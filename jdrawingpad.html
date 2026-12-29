@@ -228,13 +228,17 @@
       border-color: var(--accent);
       color: #ffffff;
     }
-    .rail-btn.active svg {
+    .rail-btn.active svg,
+    .rail-btn.active img {
       filter: brightness(0) invert(1);
     }
-    .rail-btn svg {
+    .rail-btn svg,
+    .rail-btn img {
       width: 24px;
       height: 24px;
+      object-fit: contain;
       display: block;
+      pointer-events: none;
     }
 
     .workspace {
@@ -890,58 +894,25 @@
       <!-- Left Vertical Icon Bar -->
       <nav class="left-toolrail" aria-label="Tool Icons">
         <button type="button" class="rail-btn active" id="railPenBtn" title="Brush (B)">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M19 3l-8 9-2-2 8-7z" fill="currentColor"/>
-            <path d="M9 10l3 3-2 2-3-3z"/>
-            <path d="M7 13c-2.5 0-3.5 2.5-3.5 6 3 0 5.5-1.5 5.5-4z" fill="currentColor"/>
-          </svg>
+          <img src="https://www.dropbox.com/scl/fi/ph3sdj7wmzubtfk9k74fq/brush_ico.png?rlkey=yoyoskt2xzal0zis1elo256gn&st=xrmdvfx2&raw=1" alt="Brush" />
         </button>
         <button type="button" class="rail-btn" id="railPencilBtn" title="Pencil (P)">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M16.5 3.5l4 4-11 11-5 1 1-5z" fill="currentColor"/>
-            <path d="M14.5 5.5l4 4" stroke="#ffffff" stroke-width="1.2"/>
-            <path d="M6.5 13.5l4 4" stroke="#ffffff" stroke-width="1.2"/>
-          </svg>
+          <img src="https://www.dropbox.com/scl/fi/z6e4wwm39k4naf0yla0ug/pencil_ico.png?rlkey=2cxve2ck6ca4st00z6wj9trop&st=s8v8e5rf&raw=1" alt="Pencil" />
         </button>
         <button type="button" class="rail-btn" id="railLineBtn" title="Line / Line Erase (I)">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="butt">
-            <line x1="6" y1="19" x2="18" y2="5"/>
-          </svg>
+          <img src="https://www.dropbox.com/scl/fi/1rp0xdo5iejrap70oqpml/line_ico.png?rlkey=bmrx621acb9nxog6pmtcppdzo&st=q0l20e5n&raw=1" alt="Line" />
         </button>
         <button type="button" class="rail-btn" id="railEraserBtn" title="Eraser (E)">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M14 4l6 4-8 12H5l-2-3 11-13z"/>
-            <path d="M14 4l6 4-4 6-6-4z" fill="currentColor"/>
-          </svg>
+          <img src="https://www.dropbox.com/scl/fi/xx6e3bl6l3bx9uvbdeiey/eraser_ico.png?rlkey=640pwu9hq0o65a6waae21xj9g&st=yqdkvuru&raw=1" alt="Eraser" />
         </button>
         <button type="button" class="rail-btn" id="railSmudgeBtn" title="Smudge (R)">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M11 5c2.5-1.5 5.5 0 5.5 3s-2 5-4 6l-3 3-2-2 2-3c-1.5-.5-2-2-1-3.5L11 5z"/>
-            <path d="M4 18h7" stroke-width="1.8"/>
-          </svg>
+          <img src="https://www.dropbox.com/scl/fi/ubqe1kv42kl19sw8mvyu2/smudge_ico.png?rlkey=hpx8hwcpch3hmg18fyiv7mm8i&st=pgwxddk9&raw=1" alt="Smudge" />
         </button>
         <button type="button" class="rail-btn" id="railOutlineBtn" title="Outline Brush (O)">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M7 19c0-5 0-9 1.5-12C9.8 4.5 13 3.5 15.5 5c2 1.2 2.5 4.2 2.5 14-1.5-1.5-2.5 0-4 0s-2-1.5-3.5 0-2-1.5-3.5 0z"/>
-            <circle cx="11" cy="10" r="0.9" fill="currentColor"/>
-            <circle cx="14.5" cy="10" r="0.9" fill="currentColor"/>
-          </svg>
+          <img src="https://www.dropbox.com/scl/fi/qy0rfkyfkan1e8g8i07um/outline_ico.png?rlkey=oe5o0fpy5zarkxa8kgdfjkmy3&st=3gdsj61n&raw=1" alt="Outline" />
         </button>
         <button type="button" class="rail-btn" id="railSpeedLineBtn" title="Speed Lines (K)">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round">
-            <line x1="12" y1="8" x2="12" y2="2"/>
-            <line x1="12" y1="16" x2="12" y2="22"/>
-            <line x1="8" y1="12" x2="2" y2="12"/>
-            <line x1="16" y1="12" x2="22" y2="12"/>
-            <line x1="9" y1="9" x2="4" y2="4"/>
-            <line x1="15" y1="9" x2="20" y2="4"/>
-            <line x1="9" y1="15" x2="4" y2="20"/>
-            <line x1="15" y1="15" x2="20" y2="20"/>
-            <line x1="10.5" y1="8.5" x2="7.5" y2="2.5"/>
-            <line x1="13.5" y1="8.5" x2="16.5" y2="2.5"/>
-            <line x1="10.5" y1="15.5" x2="7.5" y2="21.5"/>
-            <line x1="13.5" y1="15.5" x2="16.5" y2="21.5"/>
-          </svg>
+          <img src="https://www.dropbox.com/scl/fi/vwi5o3htr2a28nuq8wrp4/speed_ico.png?rlkey=clmd764fe26vg9mby1gv1h995&st=2emevdr6&raw=1" alt="Speed Lines" />
         </button>
         <button type="button" class="rail-btn" id="railLetteringBtn" title="Lettering Guide Stamp (G)">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
@@ -954,23 +925,13 @@
         <div class="rail-sep"></div>
 
         <button type="button" class="rail-btn" id="railRectSelectBtn" title="Rectangular Marquee Selection (U)">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="3 2.5">
-            <rect x="4" y="4" width="16" height="16"/>
-          </svg>
+          <img src="https://www.dropbox.com/scl/fi/l4op27c96i50z6xf8j2no/marquee_ico.png?rlkey=w285r9wkikp2l6ajmrxdaxhg8&st=njj42pm5&raw=1" alt="Rectangular Marquee" />
         </button>
         <button type="button" class="rail-btn" id="railLassoSelectBtn" title="Lasso Select (L)">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-dasharray="2.5 2" stroke-linecap="round">
-            <ellipse cx="12" cy="10" rx="7" ry="4.5" transform="rotate(-15 12 10)"/>
-            <path d="M9 14c-1.5 2-1 4 1 5"/>
-          </svg>
+          <img src="https://www.dropbox.com/scl/fi/5ec3g10jqqsmzm8n1koo9/lasso_ico.png?rlkey=c8nzfxtvd4928lk92qguwnct6&st=01ijnjai&raw=1" alt="Lasso Select" />
         </button>
         <button type="button" class="rail-btn" id="railLassoFillBtn" title="Lasso Fill (press L 3x)">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 3c-1.5 2-1.5 3.5 0 4.5 1.5-1 1.5-2.5 0-4.5z" fill="currentColor"/>
-            <rect x="9" y="8" width="6" height="2.5"/>
-            <path d="M8 10.5h8l3 6.5-7 3.5-7-3.5z" fill="currentColor"/>
-            <path d="M7.5 16l4.5 2.2 4.5-2.2" stroke="#ffffff" stroke-width="1.1"/>
-          </svg>
+          <img src="https://www.dropbox.com/scl/fi/19fw9s4bfgxw3bwczkfdx/lassofill_ico.png?rlkey=kpm834e55e08fp4yl9hw6h5h6&st=gml08gnt&raw=1" alt="Flood Fill / Lasso Fill" />
         </button>
         <button type="button" class="rail-btn" id="railMoveBtn" title="Move (M)">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -1017,14 +978,7 @@
           </svg>
         </button>
         <button type="button" class="rail-btn" id="railDeleteBtn" title="Clear / Delete Active Layer (Del)">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M5 7h14l-1.5 13h-11z"/>
-            <path d="M4 7h16"/>
-            <path d="M9 7V4.5h6V7"/>
-            <line x1="9.5" y1="10.5" x2="10" y2="17"/>
-            <line x1="12" y1="10.5" x2="12" y2="17"/>
-            <line x1="14.5" y1="10.5" x2="14" y2="17"/>
-          </svg>
+          <img src="https://www.dropbox.com/scl/fi/1eexmagcahtrluom9s9bo/bin_ico.png?rlkey=jw9yx5cnjuevmp5rq90z1u5c4&st=rastp8m6&raw=1" alt="Clear / Delete" />
         </button>
       </nav>
 
