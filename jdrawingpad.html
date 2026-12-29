@@ -141,6 +141,7 @@
       font-size: 11px;
       font-weight: 700;
       color: #1f4aa8;
+      cursor: pointer;
     }
     .collab-code-pill.hidden { display: none; }
 
@@ -482,6 +483,12 @@
       border-color: var(--accent);
       background: rgba(59, 111, 216, 0.14);
     }
+    .layer-item.locked-remote {
+      opacity: 0.72;
+      background: #bdbdbd;
+      border-style: dashed;
+      border-color: #777;
+    }
     .layer-item input.name-input {
       flex: 1;
       min-width: 0;
@@ -495,7 +502,7 @@
       user-select: text;
       -webkit-user-select: text;
     }
-    .layer-item input.name-input:hover {
+    .layer-item input.name-input:hover:not(:disabled) {
       border-color: var(--border);
       background: var(--panel-2);
     }
@@ -504,6 +511,15 @@
       border-color: var(--accent);
       background: #ffffff;
     }
+    .layer-item input.name-input:disabled {
+      cursor: default;
+      color: #444;
+    }
+    .layer-lock-badge {
+      font-size: 11px;
+      line-height: 1;
+      flex-shrink: 0;
+    }
     .layer-item select {
       background: var(--panel-2);
       color: var(--text);
@@ -511,6 +527,10 @@
       border-radius: 4px;
       font-size: 10px;
       padding: 2px;
+    }
+    .layer-item select:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
     }
     .layer-item button.vis { padding: 2px 5px; font-size: 10px; }
 
@@ -1125,7 +1145,7 @@
     <div class="modal">
       <h3 id="collabModalTitle">Collaborative Session</h3>
       <div class="field" id="collabUsernameField">
-        <label for="collabUsernameInput">Username (max 2 independent layers per user)</label>
+        <label for="collabUsernameInput">Username (1 independent layer per user in session)</label>
         <input id="collabUsernameInput" type="text" maxlength="24" placeholder="e.g. Artist1" />
       </div>
       <div class="field" id="collabCodeField" style="display:none;">
@@ -1146,7 +1166,7 @@
   <div class="modal-backdrop" id="leaveCollabModal">
     <div class="modal">
       <h3>Leave Collaborative Session</h3>
-      <p style="margin:0;font-size:13px;color:var(--muted);">Do you want to leave the collaborative drawing session? You can save a PSD with all layers preserved first.</p>
+      <p id="leaveCollabMsg" style="margin:0;font-size:13px;color:var(--muted);">Do you want to leave the collaborative drawing session? You can save a PSD with all layers preserved first.</p>
       <div class="modal-actions">
         <button id="leaveCancelBtn">Cancel</button>
         <button id="leaveConfirmBtn" class="danger">Leave</button>
@@ -1250,7 +1270,7 @@
   <script>
     (() => {
       const EXIT_URL = 'https://juumpei.github.io/index.html';
-      const MAX_COLLAB_LAYERS_PER_USER = 2;
+      const MAX_COLLAB_LAYERS_PER_USER = 1;
 
       const canvas = document.getElementById('mainCanvas');
       const ctx = canvas.getContext('2d');
@@ -1284,6 +1304,7 @@
       const collabModalCancelBtn = document.getElementById('collabModalCancelBtn');
       const collabModalConfirmBtn = document.getElementById('collabModalConfirmBtn');
       const leaveCollabModal = document.getElementById('leaveCollabModal');
+      const leaveCollabMsg = document.getElementById('leaveCollabMsg');
       const leaveCancelBtn = document.getElementById('leaveCancelBtn');
       const leaveConfirmBtn = document.getElementById('leaveConfirmBtn');
       const leaveSavePsdBtn = document.getElementById('leaveSavePsdBtn');
@@ -1425,6 +1446,12 @@
       let collabUsers = new Map(); // clientId -> { username, role }
       let collabPendingAction = 'host'; // 'host' | 'join'
       let collabHeartbeatTimer = null;
+      let lastLiveSyncTime = 0;
+
+      function isRemoteLayerLocked(layer) {
+        if (!collabMode || !layer) return false;
+        return Boolean(layer.ownerId && layer.ownerId !== clientId);
+      }
 
       function generateJoinCode() {
         const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -1472,8 +1499,10 @@
       function applyCollabLocks() {
         const isHost = collabMode === 'host';
         const inSession = collabMode !== null;
-        const lockIds = ['resizeBtn', 'closeCanvasBtn', 'loadPsdBtn', 'emptyLoadPsdBtn', 'newLoadPsdBtn'];
-        for (const id of lockIds) {
+
+        // Lock Resize / Close / Load PSD for HOST while hosting
+        const hostLockIds = ['resizeBtn', 'closeCanvasBtn', 'loadPsdBtn', 'emptyLoadPsdBtn', 'newLoadPsdBtn'];
+        for (const id of hostLockIds) {
           const el = document.getElementById(id);
           if (!el) continue;
           if (isHost) {
@@ -1485,6 +1514,19 @@
             else el.disabled = false;
           }
         }
+
+        // Lock Add and Delete layer buttons for ALL users while in a session
+        const addBtn = document.getElementById('addLayerBtn');
+        const delBtn = document.getElementById('delLayerBtn');
+        if (addBtn) {
+          addBtn.classList.toggle('collab-locked', inSession);
+          addBtn.disabled = inSession || !canvasOpen;
+        }
+        if (delBtn) {
+          delBtn.classList.toggle('collab-locked', inSession);
+          delBtn.disabled = inSession || !canvasOpen;
+        }
+
         hostCollabBtn.disabled = inSession;
         joinCollabBtn.disabled = inSession;
         leaveCollabBtn.disabled = !inSession;
@@ -1508,7 +1550,7 @@
           return;
         }
         const count = getOwnedLayerCount(clientId);
-        layerCapBadge.textContent = `${count}/${MAX_COLLAB_LAYERS_PER_USER} yours`;
+        layerCapBadge.textContent = `${count}/${MAX_COLLAB_LAYERS_PER_USER} yours (Locked)`;
       }
 
       function ensureCollabLayersForUser(ownerId, username) {
@@ -1528,10 +1570,30 @@
         } catch (_) {}
       }
 
-      function syncLayerToCollab(layer) {
+      function syncLayerToCollab(layer, previewOverlayCanvas = null) {
         if (!collabChannel || !collabMode || !layer) return;
+        if (isRemoteLayerLocked(layer)) return;
         try {
-          const dataUrl = layer.canvas.toDataURL('image/png');
+          let dataUrl;
+          if (previewOverlayCanvas) {
+            const temp = document.createElement('canvas');
+            temp.width = canvasWidth; temp.height = canvasHeight;
+            const tctx = temp.getContext('2d');
+            tctx.drawImage(layer.canvas, 0, 0);
+            tctx.save();
+            if (selection && selection.bounds) {
+              tctx.beginPath();
+              tctx.rect(selection.bounds.x, selection.bounds.y, selection.bounds.w, selection.bounds.h);
+              tctx.clip();
+            }
+            tctx.globalAlpha = Number(opacityRange.value) / 100;
+            tctx.globalCompositeOperation = (tool === 'eraser' || tool === 'pencilEraser') ? 'destination-out' : 'source-over';
+            tctx.drawImage(previewOverlayCanvas, 0, 0);
+            tctx.restore();
+            dataUrl = temp.toDataURL('image/png');
+          } else {
+            dataUrl = layer.canvas.toDataURL('image/png');
+          }
           broadcastCollab({
             type: 'layer-sync',
             layer: {
@@ -1545,6 +1607,15 @@
             }
           });
         } catch (_) {}
+      }
+
+      function maybeSyncLiveStroke(layer, previewCanvas = null) {
+        if (!collabMode || !layer || isRemoteLayerLocked(layer)) return;
+        const now = performance.now();
+        if (now - lastLiveSyncTime >= 80) {
+          lastLiveSyncTime = now;
+          syncLayerToCollab(layer, previewCanvas);
+        }
       }
 
       function handleCollabMessage(msg) {
@@ -1561,17 +1632,26 @@
               hostUsername: 'HOST'
             });
             for (const l of layers) syncLayerToCollab(l);
+          } else if (msg.type === 'hello' && collabMode === 'join') {
+            for (const l of layers) {
+              if (l.ownerId === clientId) syncLayerToCollab(l);
+            }
           }
         } else if (msg.type === 'welcome' && collabMode === 'join') {
           if (!canvasOpen) {
             initCanvas(msg.width || 1200, msg.height || 900, msg.dpi || 300);
             layers = [];
-            ensureCollabLayersForUser(clientId, collabUsername);
-            activeLayerId = layers[layers.length - 1].id;
-            renderLayers();
-            composite();
-            applyCollabLocks();
           }
+          ensureCollabLayersForUser(clientId, collabUsername);
+          const mine = layers.filter(l => l.ownerId === clientId);
+          if (mine.length) activeLayerId = mine[mine.length - 1].id;
+          renderLayers();
+          composite();
+          applyCollabLocks();
+          for (const l of mine) syncLayerToCollab(l);
+        } else if (msg.type === 'host-left') {
+          appendChatMessage('System', 'HOST left the session. Ending session for everyone.', true);
+          teardownCollabSession('HOST ended the collaborative session. Layer limits removed.');
         } else if (msg.type === 'bye') {
           const leaving = collabUsers.get(msg.fromId);
           collabUsers.delete(msg.fromId);
@@ -1581,12 +1661,16 @@
           appendChatMessage(msg.username || 'Peer', msg.text || '', false);
         } else if (msg.type === 'layer-sync' && msg.layer && canvasOpen) {
           const info = msg.layer;
-          let target = layers.find(l => l.id === info.id);
+          // Ignore sync for our own layer if echoed
+          if (info.ownerId === clientId) return;
+          const layerKey = info.ownerId ? `${info.ownerId}:${info.id}` : String(info.id);
+          let target = layers.find(l => (l.remoteKey === layerKey) || (l.ownerId === info.ownerId && l.id === info.id));
           if (!target) {
             const ownerCount = layers.filter(l => l.ownerId === info.ownerId).length;
             if (info.ownerId && ownerCount >= MAX_COLLAB_LAYERS_PER_USER) return;
             target = createLayer(info.name, null, info.ownerId || msg.fromId);
             target.id = info.id;
+            target.remoteKey = layerKey;
             layers.push(target);
           }
           target.name = info.name;
@@ -1634,13 +1718,14 @@
           initCanvas(1200, 900, 300);
         }
         if (mode === 'host') {
-          // Keep background + set up 2 independent layers for HOST
+          // Ensure HOST has exactly 1 independent layer
           const owned = layers.filter(l => l.ownerId === clientId);
           if (owned.length === 0) {
             const l1 = createLayer('HOST - Layer 1', null, clientId);
-            const l2 = createLayer('HOST - Layer 2', null, clientId);
-            layers.push(l1, l2);
-            activeLayerId = l2.id;
+            layers.push(l1);
+            activeLayerId = l1.id;
+          } else {
+            activeLayerId = owned[0].id;
           }
         } else {
           ensureCollabLayersForUser(clientId, collabUsername);
@@ -1672,12 +1757,17 @@
         renderLayers();
         composite();
         status.textContent = mode === 'host'
-          ? `Hosting session ${collabRoomCode} as HOST (Resize/Close/Load PSD locked)`
-          : `Joined session ${collabRoomCode} as ${collabUsername}`;
+          ? `Hosting session ${collabRoomCode} as HOST (Add/Delete/Move layers locked)`
+          : `Joined session ${collabRoomCode} as ${collabUsername} (1 layer assigned)`;
       }
 
-      function teardownCollabSession() {
-        broadcastCollab({ type: 'bye', username: collabUsername });
+      function teardownCollabSession(customStatus = 'Left collaborative session. Layer limits removed.') {
+        const wasHost = collabMode === 'host';
+        if (wasHost) {
+          broadcastCollab({ type: 'host-left', username: collabUsername });
+        } else if (collabMode) {
+          broadcastCollab({ type: 'bye', username: collabUsername });
+        }
         if (collabHeartbeatTimer) { clearInterval(collabHeartbeatTimer); collabHeartbeatTimer = null; }
         if (collabChannel) { collabChannel.close(); collabChannel = null; }
         collabMode = null;
@@ -1685,7 +1775,8 @@
         collabUsers.clear();
         renderCollabUsers();
         applyCollabLocks();
-        status.textContent = 'Left collaborative session';
+        renderLayers();
+        status.textContent = customStatus;
       }
 
       hostCollabBtn.onclick = () => openCollabModal('host');
@@ -1712,7 +1803,13 @@
         status.textContent = `Copied join code: ${collabRoomCode}`;
       };
 
-      leaveCollabBtn.onclick = () => { if (collabMode) leaveCollabModal.classList.add('open'); };
+      leaveCollabBtn.onclick = () => {
+        if (!collabMode) return;
+        leaveCollabMsg.textContent = collabMode === 'host'
+          ? 'Leaving as HOST will end the collaborative session for everyone connected. Save a PSD first?'
+          : 'Do you want to leave the collaborative drawing session? You can save a PSD with all layers preserved first.';
+        leaveCollabModal.classList.add('open');
+      };
       leaveCancelBtn.onclick = () => leaveCollabModal.classList.remove('open');
       leaveConfirmBtn.onclick = () => { leaveCollabModal.classList.remove('open'); teardownCollabSession(); };
       leaveSavePsdBtn.onclick = () => {
@@ -1981,7 +2078,7 @@
         if (!undoStack.length) { status.textContent = 'Nothing to undo'; return; }
         const entry = undoStack.pop();
         const target = layers.find(l => l.id === entry.layerId);
-        if (target) {
+        if (target && !isRemoteLayerLocked(target)) {
           redoStack.push({ layerId: target.id, snapshot: cloneCanvas(target.canvas) });
           const tctx = target.canvas.getContext('2d');
           tctx.clearRect(0, 0, canvasWidth, canvasHeight);
@@ -1996,7 +2093,7 @@
         if (!redoStack.length) { status.textContent = 'Nothing to redo'; return; }
         const entry = redoStack.pop();
         const target = layers.find(l => l.id === entry.layerId);
-        if (target) {
+        if (target && !isRemoteLayerLocked(target)) {
           undoStack.push({ layerId: target.id, snapshot: cloneCanvas(target.canvas) });
           const tctx = target.canvas.getContext('2d');
           tctx.clearRect(0, 0, canvasWidth, canvasHeight);
@@ -2351,6 +2448,7 @@
       function commitSelectionPoints(pts, isGeo, opMode = 'replace') { const clean = sanitizeRawLassoPoints(pts); if (clean.length < 3) { if (opMode === 'replace') selection = null; return; } applySelectionOpMask(rasterizeRawLassoToMask(clean), opMode); }
       function fillLassoPath(pts, isGeo) {
         const layer = getActiveLayer(); if (!layer || pts.length < 3) return;
+        if (isRemoteLayerLocked(layer)) { status.textContent = 'This layer is locked (owned by another user)'; return; }
         pushUndoState(layer); const lctx = layer.canvas.getContext('2d'); lctx.save();
         if (isGeo) traceGeoPath(lctx, pts); else traceSmoothPath(lctx, pts, true);
         lctx.globalAlpha = Number(opacityRange.value) / 100; lctx.fillStyle = getActivePaintStyle(lctx); lctx.fill(); lctx.restore();
@@ -2373,6 +2471,7 @@
       }
       function stampLetteringGuide(layer, pt) {
         if (!layer || !pt) return;
+        if (isRemoteLayerLocked(layer)) { status.textContent = 'This layer is locked (owned by another user)'; return; }
         pushUndoState(layer);
         const stampCanvas = document.createElement('canvas'); stampCanvas.width = canvasWidth; stampCanvas.height = canvasHeight;
         drawLetteringGuideGeometry(stampCanvas.getContext('2d'), pt, false);
@@ -2404,6 +2503,7 @@
       async function pasteClipboard() {
         if (!canvasOpen) return;
         const layer = getActiveLayer(); if (!layer) return;
+        if (isRemoteLayerLocked(layer)) { status.textContent = 'This layer is locked (owned by another user)'; return; }
         if (navigator.clipboard && navigator.clipboard.read) {
           try {
             const items = await navigator.clipboard.read();
@@ -2434,6 +2534,7 @@
       function startTransform() {
         if (!canvasOpen || !selection) { status.textContent = 'Select an area first, then press Shift+T'; return; }
         const layer = getActiveLayer(); if (!layer) return;
+        if (isRemoteLayerLocked(layer)) { status.textContent = 'This layer is locked (owned by another user)'; return; }
         pushUndoState(layer);
         const b = selection.bounds || { x: selection.x, y: selection.y, w: selection.w, h: selection.h };
         const sx = b.x, sy = b.y, sw = b.w, sh = b.h;
@@ -2665,16 +2766,21 @@
         e.preventDefault(); e.stopPropagation();
         contextTargetLayerId = layerId; activeLayerId = layerId; renderLayers();
         const idx = layers.findIndex(l => l.id === layerId);
-        ctxMoveUpBtn.disabled = idx === -1 || idx >= layers.length - 1;
-        ctxMoveDownBtn.disabled = idx <= 0;
-        ctxMergeDownBtn.disabled = idx <= 0;
-        ctxDeleteLayerBtn.disabled = layers.length <= 1;
+        const inSession = collabMode !== null;
+        ctxMoveUpBtn.disabled = inSession || idx === -1 || idx >= layers.length - 1;
+        ctxMoveDownBtn.disabled = inSession || idx <= 0;
+        ctxMergeDownBtn.disabled = inSession || idx <= 0;
+        ctxDeleteLayerBtn.disabled = inSession || layers.length <= 1;
         layerContextMenu.classList.add('open');
         const x = Math.min(window.innerWidth - 188, Math.max(8, e.clientX));
         const y = Math.min(window.innerHeight - 148, Math.max(8, e.clientY));
         layerContextMenu.style.left = `${x}px`; layerContextMenu.style.top = `${y}px`;
       }
       function openDeleteLayerModal(layerId) {
+        if (collabMode !== null) {
+          status.textContent = 'Cannot delete layers during a collaborative session';
+          return;
+        }
         const layer = layers.find(l => l.id === layerId);
         if (!layer) return;
         if (layers.length <= 1) { status.textContent = 'Cannot delete the last remaining layer'; return; }
@@ -2685,16 +2791,19 @@
       function closeDeleteLayerModal() { deleteLayerModal.classList.remove('open'); pendingDeleteLayerId = null; }
 
       ctxMoveUpBtn.onclick = () => {
+        if (collabMode !== null) { status.textContent = 'Moving layers is locked during a collaborative session'; closeLayerContextMenu(); return; }
         const idx = layers.findIndex(l => l.id === contextTargetLayerId);
         if (idx >= 0 && idx < layers.length - 1) { const tmp = layers[idx]; layers[idx] = layers[idx + 1]; layers[idx + 1] = tmp; renderLayers(); composite(); }
         closeLayerContextMenu();
       };
       ctxMoveDownBtn.onclick = () => {
+        if (collabMode !== null) { status.textContent = 'Moving layers is locked during a collaborative session'; closeLayerContextMenu(); return; }
         const idx = layers.findIndex(l => l.id === contextTargetLayerId);
         if (idx > 0) { const tmp = layers[idx]; layers[idx] = layers[idx - 1]; layers[idx - 1] = tmp; renderLayers(); composite(); }
         closeLayerContextMenu();
       };
       ctxMergeDownBtn.onclick = () => {
+        if (collabMode !== null) { status.textContent = 'Merging layers is locked during a collaborative session'; closeLayerContextMenu(); return; }
         const idx = layers.findIndex(l => l.id === contextTargetLayerId);
         if (idx > 0) {
           const upper = layers[idx], lower = layers[idx - 1];
@@ -2709,7 +2818,7 @@
       ctxDeleteLayerBtn.onclick = () => { const id = contextTargetLayerId; closeLayerContextMenu(); if (id !== null) openDeleteLayerModal(id); };
       deleteLayerCancelBtn.onclick = closeDeleteLayerModal;
       deleteLayerConfirmBtn.onclick = () => {
-        if (pendingDeleteLayerId !== null && layers.length > 1) {
+        if (pendingDeleteLayerId !== null && layers.length > 1 && collabMode === null) {
           layers = layers.filter(l => l.id !== pendingDeleteLayerId);
           if (activeLayerId === pendingDeleteLayerId) activeLayerId = layers[layers.length - 1].id;
           renderLayers(); composite(); updateLayerCapBadge();
@@ -2721,31 +2830,61 @@
       function renderLayers() {
         layerList.innerHTML = '';
         for (const l of layers) {
+          const locked = isRemoteLayerLocked(l);
           const item = document.createElement('div');
-          item.className = 'layer-item' + (l.id === activeLayerId ? ' active' : '');
-          item.onclick = () => { activeLayerId = l.id; renderLayers(); };
+          item.className = 'layer-item' + (l.id === activeLayerId ? ' active' : '') + (locked ? ' locked-remote' : '');
+          item.onclick = () => {
+            activeLayerId = l.id;
+            renderLayers();
+            if (locked) status.textContent = `Viewing locked layer "${l.name}" (read-only)`;
+          };
           item.oncontextmenu = e => openLayerContextMenu(e, l.id);
 
           const visBtn = document.createElement('button');
           visBtn.className = 'vis';
           visBtn.textContent = l.visible ? 'ON' : 'OFF';
-          visBtn.onclick = e => { e.stopPropagation(); l.visible = !l.visible; renderLayers(); composite(); syncLayerToCollab(l); };
+          visBtn.disabled = locked;
+          visBtn.onclick = e => {
+            e.stopPropagation();
+            if (locked) return;
+            l.visible = !l.visible;
+            renderLayers(); composite(); syncLayerToCollab(l);
+          };
 
           const nameInput = document.createElement('input');
           nameInput.type = 'text'; nameInput.className = 'name-input'; nameInput.value = l.name;
+          nameInput.disabled = locked;
           nameInput.onclick = e => e.stopPropagation();
           nameInput.onmousedown = e => e.stopPropagation();
           nameInput.onpointerdown = e => e.stopPropagation();
-          nameInput.onchange = () => { l.name = nameInput.value.trim() || l.name; nameInput.value = l.name; syncLayerToCollab(l); };
+          nameInput.onchange = () => {
+            if (locked) return;
+            l.name = nameInput.value.trim() || l.name;
+            nameInput.value = l.name;
+            syncLayerToCollab(l);
+          };
           nameInput.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); nameInput.blur(); } else if (e.key === 'Escape') { e.preventDefault(); nameInput.value = l.name; nameInput.blur(); } };
 
           const blendSel = document.createElement('select');
           blendSel.innerHTML = '<option value="normal">Normal</option><option value="multiply">Multiply</option>';
           blendSel.value = l.blendMode;
+          blendSel.disabled = locked;
           blendSel.onclick = e => e.stopPropagation();
-          blendSel.onchange = e => { l.blendMode = e.target.value; composite(); syncLayerToCollab(l); };
+          blendSel.onchange = e => {
+            if (locked) return;
+            l.blendMode = e.target.value;
+            composite(); syncLayerToCollab(l);
+          };
 
-          item.append(visBtn, nameInput, blendSel);
+          if (locked) {
+            const lockIcon = document.createElement('span');
+            lockIcon.className = 'layer-lock-badge';
+            lockIcon.title = 'Locked (owned by another user in this session)';
+            lockIcon.textContent = '🔒';
+            item.append(visBtn, lockIcon, nameInput, blendSel);
+          } else {
+            item.append(visBtn, nameInput, blendSel);
+          }
           layerList.appendChild(item);
         }
         updateLayerCapBadge();
@@ -2814,7 +2953,9 @@
       }
 
       function generateFocalSpeedLines(layer, focal) {
-        if (!layer || !focal) return; pushUndoState(layer);
+        if (!layer || !focal) return;
+        if (isRemoteLayerLocked(layer)) { status.textContent = 'This layer is locked (owned by another user)'; return; }
+        pushUndoState(layer);
         const lctx = layer.canvas.getContext('2d'), freq = Number(speedFreqRange.value), innerGap = Number(speedSpacingRange.value), maxDist = Math.hypot(canvasWidth, canvasHeight) * 1.1;
         lctx.save(); applySelectionClip(lctx); lctx.globalAlpha = Number(opacityRange.value) / 100; lctx.fillStyle = getActivePaintStyle(lctx);
         for (let i = 0; i < freq; i++) {
@@ -2829,7 +2970,9 @@
       }
 
       function generateCurvedSpeedLines(layer, focal, p0, cp, p1) {
-        if (!layer || !focal || !p0 || !cp || !p1) return; pushUndoState(layer);
+        if (!layer || !focal || !p0 || !cp || !p1) return;
+        if (isRemoteLayerLocked(layer)) { status.textContent = 'This layer is locked (owned by another user)'; return; }
+        pushUndoState(layer);
         const lctx = layer.canvas.getContext('2d'), freq = Number(speedFreqRange.value), innerGap = Number(speedSpacingRange.value);
         lctx.save(); applySelectionClip(lctx); lctx.globalAlpha = Number(opacityRange.value) / 100; lctx.fillStyle = getActivePaintStyle(lctx);
         for (let i = 0; i < freq; i++) {
@@ -2876,6 +3019,10 @@
           return;
         }
         const layer = getActiveLayer(); if (!layer) return;
+        if (isRemoteLayerLocked(layer) && tool !== 'rectSelect' && tool !== 'lassoSelect') {
+          status.textContent = `Layer "${layer.name}" is locked (owned by another user)`;
+          return;
+        }
         if (tool === 'move') {
           moving = true; activePointerId = e.pointerId; canvas.setPointerCapture(e.pointerId); pushUndoState(layer);
           if (selection && selection.mask) {
@@ -2939,7 +3086,7 @@
         if (tool === 'line' || tool === 'lineEraser') { lineEnd = p; composite(); return; }
         if (tool === 'rectSelect') { rectEnd = p; composite(); return; }
         if (tool === 'lassoFill' || tool === 'lassoSelect') { lassoPoints.push(p); composite(); return; }
-        if (tool === 'outline') { outlinePoints.push(p); redrawOutlineStroke(); composite(); return; }
+        if (tool === 'outline') { outlinePoints.push(p); redrawOutlineStroke(); composite(); if (layer) maybeSyncLiveStroke(layer, outlineStrokeCanvas); return; }
         if (smartShapeSnapped && smartShapeData && smartShapeOrigin && strokeBufferCanvas) {
           smartShapeTransform = { scale: Math.max(0.15, Math.hypot(p.x - smartShapeOrigin.x, p.y - smartShapeOrigin.y) / smartShapeBaseDist), rot: Math.atan2(p.y - smartShapeOrigin.y, p.x - smartShapeOrigin.x) - smartShapeBaseAngle };
           const bctx = strokeBufferCanvas.getContext('2d'); bctx.clearRect(0, 0, canvasWidth, canvasHeight); renderSmartShapeToContext(bctx, smartShapeData, smartShapeTransform); composite(); return;
@@ -2950,6 +3097,7 @@
         smoothPoint = nextPt; lastPoint = p;
         if (smartShapeToggle.checked && (tool === 'pen' || tool === 'pencil')) { smartShapePts.push(p); scheduleSmartShapeCheck(); }
         composite();
+        if (layer) maybeSyncLiveStroke(layer, strokeBufferCanvas);
       });
 
       function finishPointer(e) {
@@ -3096,6 +3244,7 @@
         else if (key === 'enter' && transforming) commitTransform();
         else if (e.key === 'Delete' || e.key === 'delete') {
           if (!canvasOpen) return; e.preventDefault(); const layer = getActiveLayer(); if (!layer) return;
+          if (isRemoteLayerLocked(layer)) { status.textContent = 'This layer is locked (owned by another user)'; return; }
           if (selection) { pushUndoState(layer); const lctx = layer.canvas.getContext('2d'); lctx.save(); applySelectionClip(lctx); lctx.clearRect(0, 0, canvasWidth, canvasHeight); lctx.restore(); composite(); syncLayerToCollab(layer); }
           else clearCanvasModal.classList.add('open');
         }
@@ -3103,7 +3252,10 @@
 
       window.addEventListener('keyup', e => { if (e.code === 'Space') { spaceHeld = false; panning = false; canvasWrap.style.cursor = ''; } }, true);
       window.addEventListener('blur', () => { spaceHeld = false; panning = false; panPointerId = null; drawing = false; pickingColor = false; moving = false; draggingSpeedCtrl = false; activePointerId = null; smudgeBuffer = null; lastRawPt = null; canvasWrap.style.cursor = ''; });
-      window.addEventListener('beforeunload', () => { if (collabMode) broadcastCollab({ type: 'bye', username: collabUsername }); });
+      window.addEventListener('beforeunload', () => {
+        if (collabMode === 'host') broadcastCollab({ type: 'host-left', username: collabUsername });
+        else if (collabMode) broadcastCollab({ type: 'bye', username: collabUsername });
+      });
 
       exitPageBtn.onclick = () => { if (!canvasOpen) { window.location.href = EXIT_URL; return; } exitModal.classList.add('open'); };
       exitCancelBtn.onclick = () => exitModal.classList.remove('open');
@@ -3147,28 +3299,42 @@
       document.getElementById('railRedoBtn').onclick = redo;
       document.getElementById('railExportPngBtn').onclick = () => document.getElementById('exportPngBtn').click();
       document.getElementById('railExportPsdBtn').onclick = () => exportPsd();
-      document.getElementById('railDeleteBtn').onclick = () => { const l = getActiveLayer(); if (l) { pushUndoState(l); l.canvas.getContext('2d').clearRect(0, 0, canvasWidth, canvasHeight); composite(); syncLayerToCollab(l); } };
+      document.getElementById('railDeleteBtn').onclick = () => {
+        const l = getActiveLayer(); if (!l) return;
+        if (isRemoteLayerLocked(l)) { status.textContent = 'This layer is locked (owned by another user)'; return; }
+        pushUndoState(l); l.canvas.getContext('2d').clearRect(0, 0, canvasWidth, canvasHeight); composite(); syncLayerToCollab(l);
+      };
 
       document.getElementById('addLayerBtn').onclick = () => {
-        if (collabMode && getOwnedLayerCount(clientId) >= MAX_COLLAB_LAYERS_PER_USER) {
-          status.textContent = `Collab limit: max ${MAX_COLLAB_LAYERS_PER_USER} independent layers per user`;
+        if (collabMode !== null) {
+          status.textContent = 'Adding layers is locked during a collaborative session (1 layer per user)';
           return;
         }
-        const owner = collabMode ? clientId : null;
-        const name = collabMode ? `${collabUsername} - L${getOwnedLayerCount(clientId) + 1}` : undefined;
-        const l = createLayer(name, null, owner);
-        layers.push(l); activeLayerId = l.id; renderLayers(); composite(); syncLayerToCollab(l);
+        const l = createLayer();
+        layers.push(l); activeLayerId = l.id; renderLayers(); composite();
       };
-      document.getElementById('delLayerBtn').onclick = () => { if (activeLayerId !== null) openDeleteLayerModal(activeLayerId); };
+      document.getElementById('delLayerBtn').onclick = () => {
+        if (collabMode !== null) {
+          status.textContent = 'Deleting layers is locked during a collaborative session';
+          return;
+        }
+        if (activeLayerId !== null) openDeleteLayerModal(activeLayerId);
+      };
       document.getElementById('fillLayerBtn').onclick = () => {
-        const l = getActiveLayer(); if (!l) return; pushUndoState(l);
+        const l = getActiveLayer(); if (!l) return;
+        if (isRemoteLayerLocked(l)) { status.textContent = 'This layer is locked (owned by another user)'; return; }
+        pushUndoState(l);
         const buf = document.createElement('canvas'); buf.width = canvasWidth; buf.height = canvasHeight;
         const bctx = buf.getContext('2d'); bctx.fillStyle = getActivePaintStyle(bctx); bctx.fillRect(0, 0, canvasWidth, canvasHeight);
         if (selection && selection.mask) applyMaskToBuffer(buf);
         const lctx = l.canvas.getContext('2d'); lctx.save(); lctx.globalAlpha = Number(opacityRange.value) / 100; lctx.drawImage(buf, 0, 0); lctx.restore();
         composite(); syncLayerToCollab(l);
       };
-      document.getElementById('clearLayerBtn').onclick = () => { const l = getActiveLayer(); if (!l) return; pushUndoState(l); l.canvas.getContext('2d').clearRect(0, 0, canvasWidth, canvasHeight); composite(); syncLayerToCollab(l); };
+      document.getElementById('clearLayerBtn').onclick = () => {
+        const l = getActiveLayer(); if (!l) return;
+        if (isRemoteLayerLocked(l)) { status.textContent = 'This layer is locked (owned by another user)'; return; }
+        pushUndoState(l); l.canvas.getContext('2d').clearRect(0, 0, canvasWidth, canvasHeight); composite(); syncLayerToCollab(l);
+      };
 
       function reloadWelcomeAnimation() {
         if (!emptyLogoOverlay) return;
@@ -3212,7 +3378,11 @@
       updateTimerDisplay();
 
       document.getElementById('clearCancelBtn').onclick = () => clearCanvasModal.classList.remove('open');
-      document.getElementById('clearConfirmBtn').onclick = () => { clearCanvasModal.classList.remove('open'); const layer = getActiveLayer(); if (!layer) return; pushUndoState(layer); layer.canvas.getContext('2d').clearRect(0, 0, canvasWidth, canvasHeight); composite(); syncLayerToCollab(layer); };
+      document.getElementById('clearConfirmBtn').onclick = () => {
+        clearCanvasModal.classList.remove('open');
+        const layer = getActiveLayer(); if (!layer || isRemoteLayerLocked(layer)) return;
+        pushUndoState(layer); layer.canvas.getContext('2d').clearRect(0, 0, canvasWidth, canvasHeight); composite(); syncLayerToCollab(layer);
+      };
 
       document.getElementById('closeCanvasBtn').onclick = () => { if (collabMode === 'host') return; if (canvasOpen) closeModal.classList.add('open'); };
       document.getElementById('closeCancelBtn').onclick = () => closeModal.classList.remove('open');
