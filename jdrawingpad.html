@@ -79,6 +79,7 @@
       display: flex;
       flex-wrap: wrap;
       align-items: flex-start;
+      align-content: flex-start;
       justify-content: flex-start;
       gap: 4px 6px;
       padding: 4px 62px 6px 6px;
@@ -90,6 +91,7 @@
       background-size: 100% 100%, 7px 7px, 7px 7px;
       background-position: 0 0, 0 0, 3.5px 3.5px;
       border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
       z-index: 20;
     }
 
@@ -130,6 +132,8 @@
     }
     button.primary:hover:not(:disabled) { background: var(--accent-hover); }
     button.danger { color: #9c1f2e; }
+    #lineBtn { min-width: 86px; text-align: center; }
+
     .collab-code-pill {
       display: inline-flex;
       align-items: center;
@@ -143,7 +147,16 @@
       color: #1f4aa8;
       cursor: pointer;
     }
-    .collab-code-pill.hidden { display: none; }
+    .collab-code-pill.hidden {
+      display: inline-flex;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    #collabCopyLinkBtn.hidden {
+      display: inline-block;
+      visibility: hidden;
+      pointer-events: none;
+    }
 
     .control {
       display: flex;
@@ -151,6 +164,11 @@
       gap: 6px;
       font-size: 11px;
       color: var(--muted);
+    }
+    .toolbar .control.hidden {
+      display: flex;
+      visibility: hidden;
+      pointer-events: none;
     }
     .control.hidden { display: none; }
     .control input[type="range"] {
@@ -674,6 +692,7 @@
       justify-content: space-between;
       font-size: 11px;
       color: var(--muted);
+      flex-shrink: 0;
     }
 
     /* Layer Context Menu */
@@ -1291,6 +1310,43 @@
       const layerList = document.getElementById('layerList');
       const layerCapBadge = document.getElementById('layerCapBadge');
 
+      // Toolbar fixed-height lock (maximum extent of all controls/notes at current viewport width)
+      const toolbarEl = document.querySelector('.toolbar');
+      let maxToolbarHeight = 0;
+      function lockToolbarHeight() {
+        if (!toolbarEl) return;
+        const controls = Array.from(toolbarEl.querySelectorAll('.control'));
+        const prevControlHidden = controls.map(el => el.classList.contains('hidden'));
+        const prevPillHidden = collabCodePill ? collabCodePill.classList.contains('hidden') : false;
+        const prevCopyHidden = collabCopyLinkBtn ? collabCopyLinkBtn.classList.contains('hidden') : false;
+        const lineBtnEl = document.getElementById('lineBtn');
+        const prevLineText = lineBtnEl ? lineBtnEl.textContent : '';
+        const prevHeight = toolbarEl.style.height;
+        const prevMinHeight = toolbarEl.style.minHeight;
+
+        toolbarEl.style.height = 'auto';
+        toolbarEl.style.minHeight = '0';
+
+        controls.forEach(el => el.classList.remove('hidden'));
+        if (collabCodePill) {
+          collabCodePill.classList.remove('hidden');
+          if (!collabCodeText.textContent) collabCodeText.textContent = 'JMP-XXXX-XXXX';
+        }
+        if (collabCopyLinkBtn) collabCopyLinkBtn.classList.remove('hidden');
+        if (lineBtnEl) lineBtnEl.textContent = 'Line Erase';
+
+        const measured = Math.ceil(toolbarEl.getBoundingClientRect().height);
+        if (measured > maxToolbarHeight) maxToolbarHeight = measured;
+
+        controls.forEach((el, i) => el.classList.toggle('hidden', prevControlHidden[i]));
+        if (collabCodePill) collabCodePill.classList.toggle('hidden', prevPillHidden);
+        if (collabCopyLinkBtn) collabCopyLinkBtn.classList.toggle('hidden', prevCopyHidden);
+        if (lineBtnEl) lineBtnEl.textContent = prevLineText;
+
+        toolbarEl.style.minHeight = `${measured}px`;
+        toolbarEl.style.height = `${measured}px`;
+      }
+
       // Collab DOM refs
       const hostCollabBtn = document.getElementById('hostCollabBtn');
       const joinCollabBtn = document.getElementById('joinCollabBtn');
@@ -1437,6 +1493,48 @@
       let smartShapeLabel = '', smartShapeData = null, smartShapeOrigin = null;
       let smartShapeBaseAngle = 0, smartShapeBaseDist = 1, smartShapeTransform = { scale: 1, rot: 0 };
 
+      let outlineSmoothPoint = null;
+      let outlineSmartPts = [];
+      let outlineSmartTimer = null;
+      let outlineSmartSnapped = false;
+      let outlineSmartShape = null;
+      let outlineSmartOrigin = null;
+      let outlineSmartBaseDist = 1;
+      let outlineSmartBaseAngle = 0;
+      let outlineSmartTransform = { scale: 1, rot: 0 };
+
+      function clearOutlineSmartTimer() {
+        if (outlineSmartTimer) { clearTimeout(outlineSmartTimer); outlineSmartTimer = null; }
+      }
+
+      function renderOutlinePointsToCanvas(pts) {
+        if (!outlineStrokeCanvas || !pts || !pts.length) return;
+        const savedPts = outlinePoints;
+        outlinePoints = pts;
+        redrawOutlineStroke();
+        outlinePoints = savedPts;
+      }
+
+      function scheduleOutlineSmartShapeCheck() {
+        clearOutlineSmartTimer();
+        if (!smartShapeToggle.checked || tool !== 'outline' || outlineSmartSnapped) return;
+        outlineSmartTimer = setTimeout(() => {
+          if (!drawing || tool !== 'outline' || outlineSmartSnapped || !outlineStrokeCanvas) return;
+          const shape = detectSmartShape(outlineSmartPts);
+          if (!shape) return;
+          outlineSmartSnapped = true;
+          outlineSmartShape = shape;
+          outlineSmartOrigin = getSmartShapeOrigin(shape);
+          const holdPt = outlineSmartPts[outlineSmartPts.length - 1] || outlineSmartOrigin;
+          outlineSmartBaseDist = Math.max(8, Math.hypot(holdPt.x - outlineSmartOrigin.x, holdPt.y - outlineSmartOrigin.y));
+          outlineSmartBaseAngle = Math.atan2(holdPt.y - outlineSmartOrigin.y, holdPt.x - outlineSmartOrigin.x);
+          outlineSmartTransform = { scale: 1, rot: 0 };
+          renderOutlinePointsToCanvas(sampleSmartShapePoints(shape, outlineSmartTransform));
+          status.textContent = `Outline Smart Shape: ${shape.label} — drag to scale/rotate, release to commit`;
+          composite();
+        }, 350);
+      }
+
       let transforming = false, tfState = null;
 
       // Collaborative Session State
@@ -1453,7 +1551,6 @@
       let lastLiveSyncTime = 0;
 
       function isRemoteLayerLocked(layer) {
-        // Shared-layer collab mode: every user and host can draw on the same shared layer
         return false;
       }
 
@@ -1504,7 +1601,6 @@
         const isHost = collabMode === 'host';
         const inSession = collabMode !== null;
 
-        // Lock Resize / Close / Load PSD for HOST while hosting
         const hostLockIds = ['resizeBtn', 'closeCanvasBtn', 'loadPsdBtn', 'emptyLoadPsdBtn', 'newLoadPsdBtn'];
         for (const id of hostLockIds) {
           const el = document.getElementById(id);
@@ -1519,7 +1615,6 @@
           }
         }
 
-        // Lock Add and Delete layer buttons for ALL users while in a session
         const addBtn = document.getElementById('addLayerBtn');
         const delBtn = document.getElementById('delLayerBtn');
         if (addBtn) {
@@ -1543,6 +1638,7 @@
         collabHud.textContent = inSession ? `Collab: ${collabMode.toUpperCase()} (${collabUsername})` : 'Collab: OFF';
         collabHud.classList.toggle('active', inSession);
         updateLayerCapBadge();
+        lockToolbarHeight();
       }
 
       function getOwnedLayerCount(ownerId = clientId) {
@@ -1720,7 +1816,6 @@
           renderLayers();
           composite();
           applyCollabLocks();
-          // Request full layer sync from host once canvas is ready
           broadcastCollab({ type: 'request-sync' });
         } else if (msg.type === 'request-sync' && collabMode === 'host') {
           for (const l of layers) {
@@ -2400,7 +2495,7 @@
         targetCtx.restore();
       }
 
-      // Smart Shape detection & rendering
+      // Smart Shape detection & rendering (patched: lines, arcs, polylines, ellipses, triangles, quadrilaterals)
       function simplifyPolygonRDP(points, epsilon) {
         if (points.length < 3) return points.slice();
         let maxDist = 0, idx = 0;
@@ -2420,6 +2515,110 @@
         return [start, end];
       }
 
+      function polygonAreaAbs(pts) {
+        if (!pts || pts.length < 3) return 0;
+        let area = 0;
+        for (let i = 0; i < pts.length; i++) {
+          const a = pts[i], b = pts[(i + 1) % pts.length];
+          area += a.x * b.y - b.x * a.y;
+        }
+        return Math.abs(area) * 0.5;
+      }
+
+      function filterSharpVertices(pts, minDist, minAngleDeg = 18) {
+        if (!pts || pts.length < 2) return pts ? pts.slice() : [];
+        const deduped = [pts[0]];
+        for (let i = 1; i < pts.length; i++) {
+          if (Math.hypot(pts[i].x - deduped[deduped.length - 1].x, pts[i].y - deduped[deduped.length - 1].y) >= minDist) {
+            deduped.push(pts[i]);
+          }
+        }
+        if (deduped.length <= 2) return deduped;
+        const minRad = (minAngleDeg * Math.PI) / 180;
+        const out = [deduped[0]];
+        for (let i = 1; i < deduped.length - 1; i++) {
+          const prev = out[out.length - 1], curr = deduped[i], next = deduped[i + 1];
+          const v1x = prev.x - curr.x, v1y = prev.y - curr.y;
+          const v2x = next.x - curr.x, v2y = next.y - curr.y;
+          const n1 = Math.hypot(v1x, v1y), n2 = Math.hypot(v2x, v2y);
+          if (n1 < 1e-3 || n2 < 1e-3) continue;
+          const cosA = Math.max(-1, Math.min(1, (v1x * v2x + v1y * v2y) / (n1 * n2)));
+          if (Math.acos(cosA) < Math.PI - minRad) out.push(curr);
+        }
+        out.push(deduped[deduped.length - 1]);
+        return out;
+      }
+
+      // Algebraic circle fit (Kåsa method) for open arc detection
+      function fitCircleKasa(pts) {
+        let sumX = 0, sumY = 0;
+        for (const p of pts) { sumX += p.x; sumY += p.y; }
+        const n = pts.length;
+        const mx = sumX / n, my = sumY / n;
+        let suu = 0, suv = 0, svv = 0, suuu = 0, svvv = 0, suvv = 0, svuu = 0;
+        for (const p of pts) {
+          const u = p.x - mx, v = p.y - my;
+          const u2 = u * u, v2 = v * v;
+          suu += u2; svv += v2; suv += u * v;
+          suuu += u2 * u; svvv += v2 * v;
+          suvv += u * v2; svuu += v * u2;
+        }
+        const det = suu * svv - suv * suv;
+        if (Math.abs(det) < 1e-6) return null;
+        const uc = (0.5 * (suuu + suvv) * svv - 0.5 * (svvv + svuu) * suv) / det;
+        const vc = (0.5 * (svvv + svuu) * suu - 0.5 * (suuu + suvv) * suv) / det;
+        const cx = mx + uc, cy = my + vc;
+        const radius = pts.reduce((acc, p) => acc + Math.hypot(p.x - cx, p.y - cy), 0) / n;
+        if (!Number.isFinite(radius) || radius < 12 || radius > 12000) return null;
+        let rmsErr = 0;
+        for (const p of pts) {
+          const d = Math.hypot(p.x - cx, p.y - cy) - radius;
+          rmsErr += d * d;
+        }
+        rmsErr = Math.sqrt(rmsErr / n);
+        return { cx, cy, r: radius, rmsErr };
+      }
+
+      // PCA-oriented ellipse fit for rotated ellipses/circles
+      function fitOrientedEllipse(pts) {
+        const n = pts.length;
+        let cx = 0, cy = 0;
+        for (const p of pts) { cx += p.x; cy += p.y; }
+        cx /= n; cy /= n;
+        let sxx = 0, sxy = 0, syy = 0;
+        for (const p of pts) {
+          const dx = p.x - cx, dy = p.y - cy;
+          sxx += dx * dx; sxy += dx * dy; syy += dy * dy;
+        }
+        sxx /= n; sxy /= n; syy /= n;
+        const angle = 0.5 * Math.atan2(2 * sxy, sxx - syy);
+        const cos = Math.cos(-angle), sin = Math.sin(-angle);
+        let maxU = 0, maxV = 0, err = 0;
+        const local = pts.map(p => {
+          const dx = p.x - cx, dy = p.y - cy;
+          const u = dx * cos - dy * sin;
+          const v = dx * sin + dy * cos;
+          if (Math.abs(u) > maxU) maxU = Math.abs(u);
+          if (Math.abs(v) > maxV) maxV = Math.abs(v);
+          return { u, v };
+        });
+        const rx = Math.max(6, maxU);
+        const ry = Math.max(6, maxV);
+        for (const pt of local) {
+          const norm = Math.hypot(pt.u / rx, pt.v / ry);
+          err += Math.abs(norm - 1);
+        }
+        err /= n;
+        return { cx, cy, rx, ry, rot: angle, err };
+      }
+
+      function normalizeAngleDelta(a, b) {
+        let d = b - a;
+        while (d > Math.PI) d -= Math.PI * 2;
+        while (d < -Math.PI) d += Math.PI * 2;
+        return d;
+      }
+
       function detectSmartShape(pts) {
         if (!pts || pts.length < 4) return null;
         const first = pts[0], last = pts[pts.length - 1];
@@ -2431,72 +2630,229 @@
           if (i > 0) pathLen += Math.hypot(p.x - pts[i - 1].x, p.y - pts[i - 1].y);
         }
         const bw = maxX - minX, bh = maxY - minY, diag = Math.hypot(bw, bh);
-        if (diag < 18 || pathLen < 18) return null;
+        if (diag < 18 || pathLen < 22) return null;
+
         const endDist = Math.hypot(last.x - first.x, last.y - first.y);
-        if (endDist < Math.max(30, diag * 0.28) && pts.length >= 8) {
+        const isClosedLike = endDist < Math.max(32, diag * 0.28) && pts.length >= 8;
+
+        // 1. Closed shapes: Triangle, Quadrilateral, Polygons, Ellipse/Circle
+        if (isClosedLike) {
           const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
-          const rx = Math.max(4, bw / 2), ry = Math.max(4, bh / 2);
           const closedPts = pts.concat([first]);
-          let simplified = simplifyPolygonRDP(closedPts, Math.max(8, diag * 0.065));
+          const eps = Math.max(9, diag * 0.072);
+          let simplified = simplifyPolygonRDP(closedPts, eps);
           if (simplified.length > 1) simplified.pop();
-          const minVertDist = Math.max(12, diag * 0.08), verts = [];
-          for (const v of simplified) {
-            if (!verts.length || Math.hypot(v.x - verts[verts.length - 1].x, v.y - verts[verts.length - 1].y) >= minVertDist) verts.push(v);
+          let verts = filterSharpVertices(simplified, Math.max(14, diag * 0.1), 22);
+
+          if (verts.length < 3) {
+            simplified = simplifyPolygonRDP(closedPts, Math.max(5, diag * 0.04));
+            if (simplified.length > 1) simplified.pop();
+            verts = filterSharpVertices(simplified, Math.max(12, diag * 0.08), 20);
           }
-          if (verts.length > 2 && Math.hypot(verts[0].x - verts[verts.length - 1].x, verts[0].y - verts[verts.length - 1].y) < minVertDist) verts.pop();
-          if (verts.length === 3) return { type: 'polygon', cx, cy, points: verts, label: 'Triangle' };
+
+          const area = polygonAreaAbs(verts);
+          const bboxArea = Math.max(1, bw * bh);
+          const oriented = fitOrientedEllipse(pts);
+
+          if (verts.length === 3 && area > bboxArea * 0.12) {
+            return { type: 'polygon', cx, cy, points: verts, rot: 0, label: 'Triangle' };
+          }
+          if (verts.length === 4 && area > bboxArea * 0.18) {
+            const rectErr = pts.reduce((acc, p) => acc + Math.abs(Math.max(Math.abs(p.x - cx) / Math.max(1, bw / 2), Math.abs(p.y - cy) / Math.max(1, bh / 2)) - 1), 0) / pts.length;
+            if (rectErr < 0.13 && oriented.err > 0.11) {
+              return { type: 'rect', cx, cy, w: bw, h: bh, rot: 0, label: 'Rectangle' };
+            }
+            return { type: 'polygon', cx, cy, points: verts, rot: 0, label: 'Quadrilateral' };
+          }
+
+          if (oriented.err < 0.16 && (verts.length !== 5 && verts.length !== 6)) {
+            const ratio = Math.min(oriented.rx, oriented.ry) / Math.max(1, Math.max(oriented.rx, oriented.ry));
+            return {
+              type: 'ellipse',
+              cx: oriented.cx,
+              cy: oriented.cy,
+              rx: oriented.rx,
+              ry: oriented.ry,
+              rot: oriented.rot,
+              label: ratio > 0.88 ? 'Circle' : 'Ellipse'
+            };
+          }
+
           if (verts.length >= 5 && verts.length <= 8) {
             const names = { 5: 'Pentagon', 6: 'Hexagon', 7: 'Heptagon', 8: 'Octagon' };
-            return { type: 'polygon', cx, cy, points: verts, label: names[verts.length] || `${verts.length}-gon` };
+            return { type: 'polygon', cx, cy, points: verts, rot: 0, label: names[verts.length] || `${verts.length}-gon` };
           }
-          let ellipseErr = 0, rectErr = 0;
-          for (const p of pts) {
-            const nx = Math.abs(p.x - cx) / rx, ny = Math.abs(p.y - cy) / ry;
-            ellipseErr += Math.abs(Math.hypot(nx, ny) - 1);
-            rectErr += Math.abs(Math.max(nx, ny) - 1);
-          }
-          ellipseErr /= pts.length; rectErr /= pts.length;
-          if (rectErr < ellipseErr * 0.85) return { type: 'rect', cx, cy, w: bw, h: bh, label: 'Rectangle' };
-          if (verts.length === 4 && ellipseErr > 0.14) return { type: 'polygon', cx, cy, points: verts, label: 'Quad' };
-          return { type: 'ellipse', cx, cy, rx, ry, label: Math.abs(rx - ry) < Math.max(rx, ry) * 0.15 ? 'Circle' : 'Ellipse' };
+
+          return {
+            type: 'ellipse',
+            cx: oriented.cx,
+            cy: oriented.cy,
+            rx: oriented.rx,
+            ry: oriented.ry,
+            rot: oriented.rot,
+            label: 'Ellipse'
+          };
         }
+
+        // 2. Open strokes: Straight Line vs Polyline vs Smooth Arc
         let maxDev = 0;
         const lineLen = Math.max(1, endDist);
         for (const p of pts) {
           const dev = Math.abs((last.y - first.y) * p.x - (last.x - first.x) * p.y + last.x * first.y - last.y * first.x) / lineLen;
           if (dev > maxDev) maxDev = dev;
         }
-        if (maxDev < Math.max(12, lineLen * 0.08)) return { type: 'line', x1: first.x, y1: first.y, x2: last.x, y2: last.y, label: 'Line' };
+        if (maxDev < Math.max(10, lineLen * 0.065)) {
+          return { type: 'line', x1: first.x, y1: first.y, x2: last.x, y2: last.y, label: 'Line' };
+        }
+
+        const polySimplified = simplifyPolygonRDP(pts, Math.max(10, pathLen * 0.045));
+        const polyVerts = filterSharpVertices(polySimplified, Math.max(18, pathLen * 0.08), 26);
+
+        const circle = fitCircleKasa(pts);
+        const arcRatio = circle ? (circle.rmsErr / Math.max(1, circle.r)) : 1;
+        let sweep = 0;
+        if (circle) {
+          const startAng = Math.atan2(first.y - circle.cy, first.x - circle.cx);
+          const endAng = Math.atan2(last.y - circle.cy, last.x - circle.cx);
+          let prevAng = startAng;
+          for (let i = 1; i < pts.length; i++) {
+            const curAng = Math.atan2(pts[i].y - circle.cy, pts[i].x - circle.cx);
+            sweep += normalizeAngleDelta(prevAng, curAng);
+            prevAng = curAng;
+          }
+          if (Math.abs(sweep) < 0.15) sweep = normalizeAngleDelta(startAng, endAng);
+        }
+
+        const isCleanArc = circle && arcRatio < 0.12 && Math.abs(sweep) >= 0.35 && Math.abs(sweep) <= Math.PI * 1.85;
+        if (polyVerts.length >= 3 && (!isCleanArc || (polyVerts.length >= 4 && arcRatio > 0.07))) {
+          return { type: 'polyline', points: polyVerts, label: `Polyline (${polyVerts.length - 1} seg)` };
+        }
+        if (isCleanArc) {
+          const startAngle = Math.atan2(first.y - circle.cy, first.x - circle.cx);
+          return {
+            type: 'arc',
+            cx: circle.cx,
+            cy: circle.cy,
+            r: circle.r,
+            startAngle,
+            sweepAngle: sweep,
+            label: 'Arc'
+          };
+        }
+        if (polyVerts.length >= 3) {
+          return { type: 'polyline', points: polyVerts, label: `Polyline (${polyVerts.length - 1} seg)` };
+        }
+
         return null;
       }
 
-      function renderSmartShapeToContext(targetCtx, shape, tf = { scale: 1, rot: 0 }) {
-        if (!shape) return;
+      function sampleSmartShapePoints(shape, tf = { scale: 1, rot: 0 }) {
+        if (!shape) return [];
         const scale = tf.scale ?? 1, rot = tf.rot ?? 0;
-        targetCtx.save();
-        targetCtx.lineWidth = Math.max(1, Number(sizeRange.value));
-        targetCtx.lineCap = 'round'; targetCtx.lineJoin = 'round';
-        targetCtx.strokeStyle = getActivePaintStyle(targetCtx);
+        const pts = [];
+
+        const pushRotated = (lx, ly, ox, oy, pressure = 0.85) => {
+          const sx = lx * scale, sy = ly * scale;
+          const cos = Math.cos(rot), sin = Math.sin(rot);
+          pts.push({
+            x: ox + sx * cos - sy * sin,
+            y: oy + sx * sin + sy * cos,
+            pressure
+          });
+        };
+
+        const sampleSegment = (x1, y1, x2, y2, ox, oy, includeEnd = true) => {
+          const dist = Math.hypot(x2 - x1, y2 - y1);
+          const steps = Math.max(1, Math.ceil(dist / 6));
+          for (let i = 0; i < steps; i++) {
+            const t = i / steps;
+            const env = 0.65 + 0.35 * Math.sin(Math.PI * Math.min(1, t));
+            pushRotated(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t, ox, oy, env);
+          }
+          if (includeEnd) pushRotated(x2, y2, ox, oy, 0.75);
+        };
+
         if (shape.type === 'line') {
           const mx = (shape.x1 + shape.x2) / 2, my = (shape.y1 + shape.y2) / 2;
-          targetCtx.translate(mx, my); targetCtx.rotate(rot); targetCtx.scale(scale, scale);
-          targetCtx.beginPath(); targetCtx.moveTo(shape.x1 - mx, shape.y1 - my); targetCtx.lineTo(shape.x2 - mx, shape.y2 - my); targetCtx.stroke();
+          sampleSegment(shape.x1 - mx, shape.y1 - my, shape.x2 - mx, shape.y2 - my, mx, my, true);
+        } else if (shape.type === 'arc') {
+          const segs = Math.max(16, Math.min(120, Math.round((Math.abs(shape.sweepAngle) * shape.r) / 7)));
+          for (let i = 0; i <= segs; i++) {
+            const t = i / segs;
+            const a = shape.startAngle + shape.sweepAngle * t;
+            const env = 0.65 + 0.35 * Math.sin(Math.PI * t);
+            pushRotated(Math.cos(a) * shape.r, Math.sin(a) * shape.r, shape.cx, shape.cy, env);
+          }
+        } else if (shape.type === 'polyline' && shape.points && shape.points.length >= 2) {
+          let ox = 0, oy = 0;
+          for (const p of shape.points) { ox += p.x; oy += p.y; }
+          ox /= shape.points.length; oy /= shape.points.length;
+          for (let i = 0; i < shape.points.length - 1; i++) {
+            const a = shape.points[i], b = shape.points[i + 1];
+            sampleSegment(a.x - ox, a.y - oy, b.x - ox, b.y - oy, ox, oy, i === shape.points.length - 2);
+          }
         } else if (shape.type === 'ellipse') {
-          targetCtx.translate(shape.cx, shape.cy); targetCtx.rotate(rot); targetCtx.scale(scale, scale);
-          targetCtx.beginPath(); targetCtx.ellipse(0, 0, shape.rx, shape.ry, 0, 0, Math.PI * 2); targetCtx.stroke();
+          const baseRot = shape.rot || 0;
+          const cosB = Math.cos(baseRot), sinB = Math.sin(baseRot);
+          const segs = Math.max(24, Math.min(128, Math.round((Math.PI * (shape.rx + shape.ry)) / 10)));
+          for (let i = 0; i <= segs; i++) {
+            const a = (i / segs) * Math.PI * 2;
+            const eu = Math.cos(a) * shape.rx, ev = Math.sin(a) * shape.ry;
+            pushRotated(eu * cosB - ev * sinB, eu * sinB + ev * cosB, shape.cx, shape.cy, 0.85);
+          }
         } else if (shape.type === 'rect') {
-          targetCtx.translate(shape.cx, shape.cy); targetCtx.rotate(rot); targetCtx.scale(scale, scale);
-          targetCtx.beginPath(); targetCtx.rect(-shape.w / 2, -shape.h / 2, shape.w, shape.h); targetCtx.stroke();
+          const hw = shape.w / 2, hh = shape.h / 2;
+          sampleSegment(-hw, -hh, hw, -hh, shape.cx, shape.cy, false);
+          sampleSegment(hw, -hh, hw, hh, shape.cx, shape.cy, false);
+          sampleSegment(hw, hh, -hw, hh, shape.cx, shape.cy, false);
+          sampleSegment(-hw, hh, -hw, -hh, shape.cx, shape.cy, true);
         } else if (shape.type === 'polygon' && shape.points && shape.points.length >= 3) {
-          targetCtx.translate(shape.cx, shape.cy); targetCtx.rotate(rot); targetCtx.scale(scale, scale);
-          targetCtx.beginPath(); targetCtx.moveTo(shape.points[0].x - shape.cx, shape.points[0].y - shape.cy);
-          for (let i = 1; i < shape.points.length; i++) targetCtx.lineTo(shape.points[i].x - shape.cx, shape.points[i].y - shape.cy);
-          targetCtx.closePath(); targetCtx.stroke();
+          const verts = shape.points;
+          for (let i = 0; i < verts.length; i++) {
+            const a = verts[i], b = verts[(i + 1) % verts.length];
+            sampleSegment(a.x - shape.cx, a.y - shape.cy, b.x - shape.cx, b.y - shape.cy, shape.cx, shape.cy, i === verts.length - 1);
+          }
+        }
+        return pts;
+      }
+
+      function renderSmartShapeToContext(targetCtx, shape, tf = { scale: 1, rot: 0 }) {
+        if (!shape || !targetCtx || !targetCtx.canvas) return;
+        const pts = sampleSmartShapePoints(shape, tf);
+        if (pts.length < 2) return;
+
+        const isErase = tool === 'eraser' || tool === 'pencilEraser';
+        const scratchLayer = { canvas: targetCtx.canvas };
+        const prevBuffer = strokeBufferCanvas;
+        const prevRemainder = strokeDistRemainder;
+
+        strokeBufferCanvas = null;
+        strokeDistRemainder = 0;
+
+        targetCtx.save();
+        targetCtx.globalCompositeOperation = isErase ? 'destination-out' : 'source-over';
+        targetCtx.globalAlpha = 1;
+        for (let i = 1; i < pts.length; i++) {
+          strokeSegment(scratchLayer, pts[i - 1], pts[i], false);
         }
         targetCtx.restore();
+
+        strokeBufferCanvas = prevBuffer;
+        strokeDistRemainder = prevRemainder;
       }
 
       function clearSmartShapeTimer() { if (smartShapeTimer) { clearTimeout(smartShapeTimer); smartShapeTimer = null; } }
+
+      function getSmartShapeOrigin(shape) {
+        if (!shape) return { x: 0, y: 0 };
+        if (shape.type === 'line') return { x: (shape.x1 + shape.x2) / 2, y: (shape.y1 + shape.y2) / 2 };
+        if (shape.type === 'polyline' && shape.points && shape.points.length) {
+          let x = 0, y = 0;
+          for (const p of shape.points) { x += p.x; y += p.y; }
+          return { x: x / shape.points.length, y: y / shape.points.length };
+        }
+        return { x: shape.cx, y: shape.cy };
+      }
 
       function scheduleSmartShapeCheck() {
         clearSmartShapeTimer();
@@ -2506,14 +2862,17 @@
           const shape = detectSmartShape(smartShapePts);
           if (!shape || !strokeBufferCanvas) return;
           smartShapeSnapped = true; smartShapeData = shape; smartShapeLabel = shape.label;
-          const origin = shape.type === 'line' ? { x: (shape.x1 + shape.x2) / 2, y: (shape.y1 + shape.y2) / 2 } : { x: shape.cx, y: shape.cy };
+          const origin = getSmartShapeOrigin(shape);
           smartShapeOrigin = origin;
           const holdPt = smartShapePts[smartShapePts.length - 1] || origin;
           smartShapeBaseDist = Math.max(8, Math.hypot(holdPt.x - origin.x, holdPt.y - origin.y));
           smartShapeBaseAngle = Math.atan2(holdPt.y - origin.y, holdPt.x - origin.x);
           smartShapeTransform = { scale: 1, rot: 0 };
           const bctx = strokeBufferCanvas.getContext('2d');
+          bctx.save();
+          bctx.globalCompositeOperation = 'source-over';
           bctx.clearRect(0, 0, canvasWidth, canvasHeight);
+          bctx.restore();
           renderSmartShapeToContext(bctx, shape, smartShapeTransform);
           status.textContent = `Smart Shape: ${shape.label} — drag to scale/rotate, release to commit`;
           composite();
@@ -3180,7 +3539,25 @@
         if (tool === 'line' || tool === 'lineEraser') { lineStart = p; lineEnd = p; composite(); return; }
         if (tool === 'rectSelect') { selectionOp = (!selection) ? 'replace' : (e.shiftKey && e.altKey) ? 'intersect' : e.altKey ? 'subtract' : e.shiftKey ? 'add' : 'replace'; rectStart = p; rectEnd = p; composite(); return; }
         if (tool === 'lassoFill' || tool === 'lassoSelect') { if (tool === 'lassoSelect') selectionOp = (!selection) ? 'replace' : (e.shiftKey && e.altKey) ? 'intersect' : e.altKey ? 'subtract' : e.shiftKey ? 'add' : 'replace'; lassoPoints = [p]; composite(); return; }
-        if (tool === 'outline') { pushUndoState(layer); outlineStrokeCanvas = document.createElement('canvas'); outlineStrokeCanvas.width = canvasWidth; outlineStrokeCanvas.height = canvasHeight; lastPoint = p; smoothPoint = p; outlinePoints = [p]; redrawOutlineStroke(); composite(); return; }
+        if (tool === 'outline') {
+          pushUndoState(layer);
+          outlineStrokeCanvas = document.createElement('canvas');
+          outlineStrokeCanvas.width = canvasWidth;
+          outlineStrokeCanvas.height = canvasHeight;
+          lastPoint = p;
+          smoothPoint = p;
+          outlineSmoothPoint = p;
+          outlineSmartPts = [p];
+          outlineSmartSnapped = false;
+          outlineSmartShape = null;
+          outlineSmartOrigin = null;
+          outlineSmartTransform = { scale: 1, rot: 0 };
+          clearOutlineSmartTimer();
+          outlinePoints = [p];
+          redrawOutlineStroke();
+          composite();
+          return;
+        }
         pushUndoState(layer); lastPoint = p; smoothPoint = p; smudgeBuffer = null; strokeDistRemainder = 0;
         smartShapePts = [p]; smartShapeSnapped = false; smartShapeData = null; smartShapeLabel = ''; clearSmartShapeTimer();
         if (tool === 'pen' || tool === 'eraser' || tool === 'pencil' || tool === 'pencilEraser') { strokeBufferCanvas = document.createElement('canvas'); strokeBufferCanvas.width = canvasWidth; strokeBufferCanvas.height = canvasHeight; }
@@ -3229,10 +3606,38 @@
         if (tool === 'line' || tool === 'lineEraser') { lineEnd = p; composite(); return; }
         if (tool === 'rectSelect') { rectEnd = p; composite(); return; }
         if (tool === 'lassoFill' || tool === 'lassoSelect') { lassoPoints.push(p); composite(); return; }
-        if (tool === 'outline') { outlinePoints.push(p); redrawOutlineStroke(); composite(); if (layer) maybeSyncLiveStroke(layer, outlineStrokeCanvas); return; }
+        if (tool === 'outline') {
+          if (outlineSmartSnapped && outlineSmartShape && outlineSmartOrigin && outlineStrokeCanvas) {
+            outlineSmartTransform = {
+              scale: Math.max(0.15, Math.hypot(p.x - outlineSmartOrigin.x, p.y - outlineSmartOrigin.y) / outlineSmartBaseDist),
+              rot: Math.atan2(p.y - outlineSmartOrigin.y, p.x - outlineSmartOrigin.x) - outlineSmartBaseAngle
+            };
+            renderOutlinePointsToCanvas(sampleSmartShapePoints(outlineSmartShape, outlineSmartTransform));
+            composite();
+            if (layer) maybeSyncLiveStroke(layer, outlineStrokeCanvas);
+            return;
+          }
+          const smoothFactor = Math.max(0, Math.min(0.95, Number(smoothRange.value) / 100));
+          const baseSmooth = outlineSmoothPoint || p;
+          const nextPt = {
+            x: baseSmooth.x + (p.x - baseSmooth.x) * (1 - smoothFactor * 0.85),
+            y: baseSmooth.y + (p.y - baseSmooth.y) * (1 - smoothFactor * 0.85),
+            pressure: p.pressure
+          };
+          outlineSmoothPoint = nextPt;
+          outlinePoints.push(nextPt);
+          redrawOutlineStroke();
+          if (smartShapeToggle.checked) {
+            outlineSmartPts.push(p);
+            scheduleOutlineSmartShapeCheck();
+          }
+          composite();
+          if (layer) maybeSyncLiveStroke(layer, outlineStrokeCanvas);
+          return;
+        }
         if (smartShapeSnapped && smartShapeData && smartShapeOrigin && strokeBufferCanvas) {
           smartShapeTransform = { scale: Math.max(0.15, Math.hypot(p.x - smartShapeOrigin.x, p.y - smartShapeOrigin.y) / smartShapeBaseDist), rot: Math.atan2(p.y - smartShapeOrigin.y, p.x - smartShapeOrigin.x) - smartShapeBaseAngle };
-          const bctx = strokeBufferCanvas.getContext('2d'); bctx.clearRect(0, 0, canvasWidth, canvasHeight); renderSmartShapeToContext(bctx, smartShapeData, smartShapeTransform); composite(); return;
+          const bctx = strokeBufferCanvas.getContext('2d'); bctx.save(); bctx.globalCompositeOperation = 'source-over'; bctx.clearRect(0, 0, canvasWidth, canvasHeight); bctx.restore(); renderSmartShapeToContext(bctx, smartShapeData, smartShapeTransform); composite(); return;
         }
         const smoothFactor = Math.max(0, Math.min(0.95, Number(smoothRange.value) / 100));
         const nextPt = { x: smoothPoint.x + (p.x - smoothPoint.x) * (1 - smoothFactor * 0.85), y: smoothPoint.y + (p.y - smoothPoint.y) * (1 - smoothFactor * 0.85), pressure: p.pressure };
@@ -3275,6 +3680,13 @@
         else if (tool === 'outline' && outlineStrokeCanvas && layer) {
           applyMaskToBuffer(outlineStrokeCanvas); const lctx = layer.canvas.getContext('2d'); lctx.save(); applySelectionClip(lctx); lctx.globalAlpha = Number(opacityRange.value) / 100; lctx.drawImage(outlineStrokeCanvas, 0, 0); lctx.restore();
           outlineStrokeCanvas = null; outlinePoints = []; didMutate = true;
+          clearOutlineSmartTimer();
+          outlineSmoothPoint = null;
+          outlineSmartPts = [];
+          outlineSmartSnapped = false;
+          outlineSmartShape = null;
+          outlineSmartOrigin = null;
+          outlineSmartTransform = { scale: 1, rot: 0 };
         } else if (strokeBufferCanvas && layer) {
           clearSmartShapeTimer(); applyMaskToBuffer(strokeBufferCanvas); const lctx = layer.canvas.getContext('2d'); lctx.save(); applySelectionClip(lctx);
           lctx.globalAlpha = Number(opacityRange.value) / 100; lctx.globalCompositeOperation = (tool === 'eraser' || tool === 'pencilEraser') ? 'destination-out' : 'source-over';
@@ -3394,11 +3806,12 @@
       }, true);
 
       window.addEventListener('keyup', e => { if (e.code === 'Space') { spaceHeld = false; panning = false; canvasWrap.style.cursor = ''; } }, true);
-      window.addEventListener('blur', () => { spaceHeld = false; panning = false; panPointerId = null; drawing = false; pickingColor = false; moving = false; draggingSpeedCtrl = false; activePointerId = null; smudgeBuffer = null; lastRawPt = null; canvasWrap.style.cursor = ''; });
+      window.addEventListener('blur', () => { spaceHeld = false; panning = false; panPointerId = null; drawing = false; pickingColor = false; moving = false; draggingSpeedCtrl = false; activePointerId = null; smudgeBuffer = null; lastRawPt = null; clearOutlineSmartTimer(); outlineSmoothPoint = null; outlineSmartSnapped = false; outlineSmartShape = null; canvasWrap.style.cursor = ''; });
       window.addEventListener('beforeunload', () => {
         if (collabMode === 'host') broadcastCollab({ type: 'host-left', username: collabUsername });
         else if (collabMode) broadcastCollab({ type: 'bye', username: collabUsername });
       });
+      window.addEventListener('resize', () => { maxToolbarHeight = 0; lockToolbarHeight(); });
 
       exitPageBtn.onclick = () => { if (!canvasOpen) { window.location.href = EXIT_URL; return; } exitModal.classList.add('open'); };
       exitCancelBtn.onclick = () => exitModal.classList.remove('open');
@@ -3658,6 +4071,7 @@
       closeCanvas();
       applyZoomAndPan();
       updateBrushPreview();
+      lockToolbarHeight();
     })();
   </script>
 </body>
