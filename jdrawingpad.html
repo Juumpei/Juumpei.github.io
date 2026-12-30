@@ -1453,8 +1453,8 @@
       let lastLiveSyncTime = 0;
 
       function isRemoteLayerLocked(layer) {
-        if (!collabMode || !layer) return false;
-        return Boolean(layer.ownerId && layer.ownerId !== clientId);
+        // Shared-layer collab mode: every user and host can draw on the same shared layer
+        return false;
       }
 
       function generateJoinCode() {
@@ -1554,18 +1554,30 @@
           layerCapBadge.textContent = '';
           return;
         }
-        const count = getOwnedLayerCount(clientId);
-        layerCapBadge.textContent = `${count}/${MAX_COLLAB_LAYERS_PER_USER} yours (Locked)`;
+        layerCapBadge.textContent = 'Shared Layer (All Users)';
+      }
+
+      function getSharedLayer() {
+        let shared = layers.find(l => l.isShared || l.remoteKey === 'shared:main');
+        if (!shared) {
+          shared = layers.find(l => !/^background$/i.test((l.name || '').trim()));
+        }
+        if (shared) {
+          shared.isShared = true;
+          shared.remoteKey = 'shared:main';
+        }
+        return shared || null;
       }
 
       function ensureCollabLayersForUser(ownerId, username) {
-        const existing = layers.filter(l => l.ownerId === ownerId);
-        const needed = Math.max(0, MAX_COLLAB_LAYERS_PER_USER - existing.length);
-        for (let i = 0; i < needed; i++) {
-          const idx = existing.length + i + 1;
-          const l = createLayer(`${username} - L${idx}`, null, ownerId);
-          layers.push(l);
+        let shared = getSharedLayer();
+        if (!shared) {
+          shared = createLayer('Shared Layer', null, 'shared');
+          shared.isShared = true;
+          shared.remoteKey = 'shared:main';
+          layers.push(shared);
         }
+        return shared;
       }
 
       function roomPeerId(code) {
@@ -1651,8 +1663,8 @@
           } else {
             dataUrl = layer.canvas.toDataURL('image/png');
           }
-          const resolvedOwnerId = layer.ownerId || clientId;
-          const layerKey = layer.remoteKey || `${resolvedOwnerId}:${layer.id}`;
+          const resolvedOwnerId = layer.isShared ? 'shared' : (layer.ownerId || clientId);
+          const layerKey = layer.isShared ? 'shared:main' : (layer.remoteKey || `${resolvedOwnerId}:${layer.id}`);
           broadcastCollab({
             type: 'layer-sync',
             layer: {
@@ -1703,13 +1715,11 @@
           if (!canvasOpen) {
             initCanvas(msg.width || 1200, msg.height || 900, msg.dpi || 300);
           }
-          ensureCollabLayersForUser(clientId, collabUsername);
-          const mine = layers.filter(l => l.ownerId === clientId);
-          if (mine.length) activeLayerId = mine[mine.length - 1].id;
+          const shared = ensureCollabLayersForUser(clientId, collabUsername);
+          if (shared) activeLayerId = shared.id;
           renderLayers();
           composite();
           applyCollabLocks();
-          for (const l of mine) syncLayerToCollab(l);
           // Request full layer sync from host once canvas is ready
           broadcastCollab({ type: 'request-sync' });
         } else if (msg.type === 'request-sync' && collabMode === 'host') {
@@ -1731,24 +1741,30 @@
           if (!canvasOpen) {
             initCanvas(1200, 900, 300);
           }
-          // Ignore sync for our own layer if echoed back
-          if (info.ownerId === clientId) return;
-          const ownerId = info.ownerId || msg.fromId;
-          const layerKey = info.remoteKey || `${ownerId}:${info.id}`;
-          let target = layers.find(l => (l.remoteKey && l.remoteKey === layerKey) || (l.ownerId === ownerId && l.id === info.id));
+          const isSharedIncoming = info.remoteKey === 'shared:main' || info.ownerId === 'shared';
+          if (!isSharedIncoming && info.ownerId === clientId) return;
+          const ownerId = isSharedIncoming ? 'shared' : (info.ownerId || msg.fromId);
+          const layerKey = isSharedIncoming ? 'shared:main' : (info.remoteKey || `${ownerId}:${info.id}`);
+          let target = isSharedIncoming
+            ? (layers.find(l => l.isShared || l.remoteKey === 'shared:main') || getSharedLayer())
+            : layers.find(l => (l.remoteKey && l.remoteKey === layerKey) || (l.ownerId === ownerId && l.id === info.id));
           if (!target) {
-            target = createLayer(info.name, null, ownerId);
-            // Keep a unique local numeric ID to avoid colliding with local layers
+            target = createLayer(isSharedIncoming ? 'Shared Layer' : info.name, null, ownerId);
             target.remoteKey = layerKey;
+            if (isSharedIncoming) target.isShared = true;
             const isBg = /^background$/i.test((info.name || '').trim());
             if (isBg) {
-              // Insert remote Background at the bottom so it never covers user drawing layers
               layers.unshift(target);
             } else {
               layers.push(target);
             }
           }
-          target.name = info.name;
+          if (isSharedIncoming) {
+            target.isShared = true;
+            target.remoteKey = 'shared:main';
+            target.ownerId = 'shared';
+          }
+          target.name = isSharedIncoming ? (info.name || 'Shared Layer') : info.name;
           target.visible = info.visible !== false;
           target.blendMode = info.blendMode || 'normal';
           target.opacity = info.opacity ?? 1;
@@ -1797,22 +1813,15 @@
           initCanvas(1200, 900, 300);
         }
         if (mode === 'host') {
-          // Ensure host owns all unowned existing layers so edits always sync
-          for (const l of layers) {
-            if (!l.ownerId) l.ownerId = clientId;
-          }
-          const owned = layers.filter(l => l.ownerId === clientId);
-          if (owned.length === 0) {
-            const l1 = createLayer('HOST - Layer 1', null, clientId);
-            layers.push(l1);
-            activeLayerId = l1.id;
-          } else {
-            activeLayerId = owned[owned.length - 1].id;
-          }
+          const shared = ensureCollabLayersForUser(clientId, 'HOST');
+          shared.name = 'Shared Layer';
+          shared.isShared = true;
+          shared.remoteKey = 'shared:main';
+          shared.ownerId = 'shared';
+          activeLayerId = shared.id;
         } else {
-          ensureCollabLayersForUser(clientId, collabUsername);
-          const mine = layers.filter(l => l.ownerId === clientId);
-          if (mine.length) activeLayerId = mine[mine.length - 1].id;
+          const shared = ensureCollabLayersForUser(clientId, collabUsername);
+          activeLayerId = shared.id;
         }
 
         collabUsers.clear();
