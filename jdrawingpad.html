@@ -1714,7 +1714,7 @@
           broadcastCollab({ type: 'request-sync' });
         } else if (msg.type === 'request-sync' && collabMode === 'host') {
           for (const l of layers) {
-            if (l.ownerId === clientId) syncLayerToCollab(l);
+            syncLayerToCollab(l);
           }
         } else if (msg.type === 'host-left') {
           appendChatMessage('System', 'HOST left the session. Ending session for everyone.', true);
@@ -1740,7 +1740,13 @@
             target = createLayer(info.name, null, ownerId);
             // Keep a unique local numeric ID to avoid colliding with local layers
             target.remoteKey = layerKey;
-            layers.push(target);
+            const isBg = /^background$/i.test((info.name || '').trim());
+            if (isBg) {
+              // Insert remote Background at the bottom so it never covers user drawing layers
+              layers.unshift(target);
+            } else {
+              layers.push(target);
+            }
           }
           target.name = info.name;
           target.visible = info.visible !== false;
